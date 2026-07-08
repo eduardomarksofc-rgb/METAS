@@ -1,0 +1,1182 @@
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { Vendedor, Meta } from '../types';
+import { formatCurrency, formatMonthFull } from '../utils';
+import { 
+  Users, 
+  Plus, 
+  Trash2, 
+  Edit2, 
+  Target, 
+  Mail, 
+  Briefcase, 
+  X, 
+  Calendar,
+  Save,
+  Palette,
+  Sparkles,
+  TrendingUp,
+  TrendingDown,
+  CheckCircle2,
+  Building2,
+  Smartphone,
+  Layers,
+  AlertTriangle,
+  HelpCircle,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Award,
+  Flame,
+  Zap
+} from 'lucide-react';
+
+interface SellersListProps {
+  vendedores: Vendedor[];
+  metas: Meta[];
+  onAddVendedor: (vendedor: Omit<Vendedor, 'id'>) => void;
+  onEditVendedor: (vendedor: Vendedor) => void;
+  onDeleteVendedor: (id: string | string[]) => void;
+  onSetMeta: (vendedorId: string, mes: string, valorMeta: number, valorRealizado: number, valorAVista: number, valorCrediario: number) => void;
+  mesSelecionado: string;
+}
+
+const PRESET_COLORS = [
+  '#3b82f6', // Royal Blue
+  '#10b981', // Emerald Green
+  '#f59e0b', // Amber/Orange
+  '#ec4899', // Hot Pink
+  '#8b5cf6', // Violet Purple
+  '#ef4444', // Coral Red
+  '#06b6d4', // Bright Cyan
+  '#14b8a6', // Cool Teal
+];
+
+// Custom iOS Segmented Control component
+function SegmentedControl<T extends string>({
+  options,
+  selected,
+  onChange,
+  getLabel,
+  getIcon
+}: {
+  options: T[];
+  selected: T;
+  onChange: (val: T) => void;
+  getLabel: (val: T) => string;
+  getIcon?: (val: T) => React.ReactNode;
+}) {
+  return (
+    <div className="relative flex p-1 bg-slate-100/90 rounded-xl border border-slate-200/40 w-full select-none">
+      {options.map((option) => {
+        const isSelected = selected === option;
+        return (
+          <button
+            key={option}
+            type="button"
+            onClick={() => onChange(option)}
+            className="relative flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-bold transition-all rounded-lg focus:outline-hidden cursor-pointer z-10 text-slate-600 hover:text-slate-900"
+          >
+            {isSelected && (
+              <motion.div
+                layoutId="segmented-active-pill"
+                className="absolute inset-0 bg-white rounded-lg shadow-sm border border-slate-200/20"
+                transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+              />
+            )}
+            <span className="relative z-20 flex items-center gap-1.5">
+              {getIcon && getIcon(option)}
+              <span className={isSelected ? 'text-slate-800 font-extrabold' : ''}>{getLabel(option)}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function SellersList({
+  vendedores,
+  metas,
+  onAddVendedor,
+  onEditVendedor,
+  onDeleteVendedor,
+  onSetMeta,
+  mesSelecionado
+}: SellersListProps) {
+  
+  // State for tracking inline delete confirmation
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+
+  // Track expanded state for each seller card
+  const [expandedSellers, setExpandedSellers] = useState<Record<string, boolean>>({});
+
+  const toggleExpand = (id: string) => {
+    setExpandedSellers(prev => ({
+      ...prev,
+      [id]: !prev[id]
+    }));
+  };
+
+  // Modals / Form states
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [editingVendedor, setEditingVendedor] = useState<Vendedor | null>(null);
+  const [showMetaForm, setShowMetaForm] = useState<{
+    vendedorId: string;
+    mes: string;
+  } | null>(null);
+  const [showQuickAdd, setShowQuickAdd] = useState<{
+    vendedorId: string;
+    nomeVendedor: string;
+    cor: string;
+  } | null>(null);
+
+  // Form Fields - Vendedor
+  const [nome, setNome] = useState('');
+  const [email, setEmail] = useState('');
+  const [cargo, setCargo] = useState('Consultor de Vendas');
+  const [cor, setCor] = useState(PRESET_COLORS[0]);
+  const [canal, setCanal] = useState<'Físico' | 'Online'>('Físico');
+
+  // Form Fields - Meta (Físico / Single Channel)
+  const [valorMeta, setValorMeta] = useState<number>(15000);
+  const [valorAVista, setValorAVista] = useState<number>(0);
+  const [valorCrediario, setValorCrediario] = useState<number>(0);
+
+  const [metaMes, setMetaMes] = useState(mesSelecionado || '2026-07');
+
+  // Form Fields - Quick Add Venda do Dia
+  const [valorAVistaLancamento, setValorAVistaLancamento] = useState<string>('');
+  const [valorCrediarioLancamento, setValorCrediarioLancamento] = useState<string>('');
+  const [canalLancamento, setCanalLancamento] = useState<'Físico' | 'Online'>('Físico');
+
+  const handleOpenAddForm = () => {
+    setNome('');
+    setEmail('');
+    setCargo('Consultor de Vendas');
+    setCor(PRESET_COLORS[Math.floor(Math.random() * PRESET_COLORS.length)]);
+    setCanal('Físico');
+    setShowAddForm(true);
+  };
+
+  const handleOpenEditForm = (v: Vendedor) => {
+    setEditingVendedor(v);
+    setNome(v.nome);
+    setEmail(v.email || '');
+    setCargo(v.cargo || 'Consultor de Vendas');
+    setCor(v.cor);
+    setCanal(v.canal || 'Físico');
+  };
+
+  const handleOpenMetaForm = (vendedorId: string) => {
+    const v = vendedores.find(v => v.id === vendedorId);
+    if (!v) return;
+
+    const existingMeta = metas.find(m => m.vendedorId === v.id && m.mes === metaMes);
+    setValorMeta(existingMeta ? existingMeta.valorMeta : 15000);
+    setValorAVista(existingMeta ? (existingMeta.valorAVista || 0) : 0);
+    setValorCrediario(existingMeta ? (existingMeta.valorCrediario || 0) : 0);
+
+    setShowMetaForm({
+      vendedorId: v.id,
+      mes: metaMes
+    });
+  };
+
+  const handleOpenQuickAdd = (vendedorId: string, nomeVendedor: string, corVendedor: string) => {
+    setValorAVistaLancamento('');
+    setValorCrediarioLancamento('');
+    
+    const vObj = vendedores.find(v => v.id === vendedorId);
+    if (!vObj) return;
+
+    setCanalLancamento(vObj.canal || 'Físico');
+
+    setShowQuickAdd({
+      vendedorId,
+      nomeVendedor,
+      cor: corVendedor
+    });
+  };
+
+  const handleSaveVendedor = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nome.trim()) return;
+
+    if (editingVendedor) {
+      onEditVendedor({
+        ...editingVendedor,
+        nome: nome.trim(),
+        email: email.trim(),
+        cargo: cargo.trim() || 'Consultor de Vendas',
+        cor,
+        canal,
+        avatar: nome.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
+      });
+      setEditingVendedor(null);
+    } else {
+      onAddVendedor({
+        nome: nome.trim(),
+        email: email.trim(),
+        cargo: cargo.trim() || 'Consultor de Vendas',
+        cor,
+        avatar: nome.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase(),
+        canal
+      });
+      setShowAddForm(false);
+    }
+
+    // Reset
+    setNome('');
+    setEmail('');
+    setCargo('Consultor de Vendas');
+  };
+
+  const handleSaveMeta = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!showMetaForm) return;
+
+    const vObj = vendedores.find(v => v.id === showMetaForm.vendedorId);
+    if (vObj) {
+      const totalReal = valorAVista + valorCrediario;
+      onSetMeta(vObj.id, showMetaForm.mes, valorMeta, totalReal, valorAVista, valorCrediario);
+    }
+
+    setShowMetaForm(null);
+  };
+
+  const handleSaveQuickAdd = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!showQuickAdd) return;
+
+    const addAV = parseFloat(valorAVistaLancamento.replace(/[^\d.,]/g, '').replace(',', '.')) || 0;
+    const addCr = parseFloat(valorCrediarioLancamento.replace(/[^\d.,]/g, '').replace(',', '.')) || 0;
+
+    if (addAV <= 0 && addCr <= 0) {
+      setShowQuickAdd(null);
+      return;
+    }
+
+    const targetId = showQuickAdd.vendedorId;
+    if (targetId) {
+      const existingMetaObj = metas.find(m => m.vendedorId === targetId && m.mes === mesSelecionado);
+      
+      const valorMetaVal = existingMetaObj ? existingMetaObj.valorMeta : 15000;
+      const currentAVista = existingMetaObj ? (existingMetaObj.valorAVista || 0) : 0;
+      const currentCrediario = existingMetaObj ? (existingMetaObj.valorCrediario || 0) : 0;
+
+      const novoAVista = currentAVista + addAV;
+      const novoCrediario = currentCrediario + addCr;
+      const novoRealizado = novoAVista + novoCrediario;
+
+      onSetMeta(
+        targetId,
+        mesSelecionado,
+        valorMetaVal,
+        novoRealizado,
+        novoAVista,
+        novoCrediario
+      );
+    }
+
+    setShowQuickAdd(null);
+  };
+
+  const handleMesChangeForMeta = (mes: string, vendedorId: string) => {
+    setMetaMes(mes);
+    
+    const v = vendedores.find(v => v.id === vendedorId);
+    if (!v) return;
+
+    const existingMeta = metas.find(m => m.vendedorId === v.id && m.mes === mes);
+    setValorMeta(existingMeta ? existingMeta.valorMeta : 15000);
+    setValorAVista(existingMeta ? (existingMeta.valorAVista || 0) : 0);
+    setValorCrediario(existingMeta ? (existingMeta.valorCrediario || 0) : 0);
+
+    setShowMetaForm(prev => prev ? {
+      ...prev,
+      mes
+    } : null);
+  };
+
+  // Balance calculation helper
+  const getBalanceStatus = (aVista: number, crediario: number) => {
+    const total = aVista + crediario;
+    if (total === 0) {
+      return {
+        pctAV: 0,
+        pctCr: 0,
+        label: 'Sem vendas lançadas',
+        type: 'neutral',
+        color: 'text-slate-400 bg-slate-50 border-slate-150',
+        suggestion: 'Lance vendas à vista e crediário para mensurar o equilíbrio de faturamento.'
+      };
+    }
+    
+    const pctAV = (aVista / total) * 100;
+    const pctCr = (crediario / total) * 100;
+
+    if (pctAV >= 40 && pctAV <= 60) {
+      return {
+        pctAV,
+        pctCr,
+        label: 'Equilibrado (Meta 50/50)',
+        type: 'balanced',
+        color: 'text-emerald-700 bg-emerald-500/10 border-emerald-500/20',
+        suggestion: 'Proporção ideal alcançada! Excelente equilíbrio de fluxo de caixa.'
+      };
+    } else if (pctAV < 40) {
+      return {
+        pctAV,
+        pctCr,
+        label: 'Foco em Vendas À Vista',
+        type: 'high-crediario',
+        color: 'text-amber-700 bg-amber-500/10 border-amber-500/20',
+        suggestion: `Vendas no Crediário estão elevadas (${pctCr.toFixed(0)}%). Foque em impulsionar o faturamento à vista para liquidez de caixa.`
+      };
+    } else {
+      return {
+        pctAV,
+        pctCr,
+        label: 'Foco em Vendas no Crediário',
+        type: 'high-avista',
+        color: 'text-sky-700 bg-sky-500/10 border-sky-500/20',
+        suggestion: `Vendas À Vista estão altas (${pctAV.toFixed(0)}%). Apresente as facilidades de parcelamento para aumentar o ticket médio.`
+      };
+    }
+  };
+
+  // Process and compute sellers
+  const displayedSellersData = React.useMemo(() => {
+    return vendedores.map(v => {
+      const metaDoMes = metas.find(m => m.vendedorId === v.id && m.mes === mesSelecionado);
+      const metaVal = metaDoMes ? metaDoMes.valorMeta : 0;
+      const realizadoVal = metaDoMes ? metaDoMes.valorRealizado : 0;
+      const aVistaVal = metaDoMes ? (metaDoMes.valorAVista || 0) : 0;
+      const crediarioVal = metaDoMes ? (metaDoMes.valorCrediario || 0) : 0;
+      const pct = metaVal > 0 ? (realizadoVal / metaVal) * 100 : 0;
+
+      return {
+        id: v.id,
+        nome: v.nome,
+        email: v.email,
+        cargo: v.cargo || 'Consultor',
+        cor: v.cor,
+        avatar: v.avatar || v.nome.slice(0, 2).toUpperCase(),
+        canal: v.canal || 'Físico',
+        metaDoMes,
+        metaVal,
+        realizadoVal,
+        aVistaVal,
+        crediarioVal,
+        pct,
+        vendedorObj: v
+      };
+    });
+  }, [vendedores, metas, mesSelecionado]);
+
+  // Framer Motion variants for stagger
+  const listContainerVariants = {
+    hidden: { opacity: 0 },
+    show: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.05
+      }
+    }
+  };
+
+  const cardVariants = {
+    hidden: { opacity: 0, y: 16, scale: 0.98 },
+    show: { 
+      opacity: 1, 
+      y: 0, 
+      scale: 1,
+      transition: {
+        type: 'spring',
+        stiffness: 280,
+        damping: 24
+      }
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      
+      {/* iOS Inspired Glass header */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white/95 backdrop-blur-md p-5 rounded-2xl border border-slate-100/80 shadow-xs">
+        <div className="space-y-1">
+          <h2 className="text-xl font-black text-slate-800 tracking-tight flex items-center gap-2">
+            <Users className="w-5.5 h-5.5 text-indigo-600" />
+            Equipe & Metas de Vendas
+          </h2>
+          <p className="text-slate-500 text-xs font-medium">
+            Gerencie colaboradores, estipule metas mensais e acompanhe a proporção entre vendas <span className="text-emerald-600 font-bold">À Vista</span> e <span className="text-indigo-600 font-bold">Crediário</span>.
+          </p>
+        </div>
+
+        <motion.button
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          onClick={handleOpenAddForm}
+          className="bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs rounded-xl px-4 py-2.5 flex items-center gap-1.5 transition-colors duration-150 cursor-pointer shadow-sm shadow-slate-950/10 self-stretch md:self-auto justify-center"
+        >
+          <Plus className="w-4 h-4 stroke-[3px]" />
+          Adicionar Colaborador
+        </motion.button>
+      </div>
+
+      {/* Grid of Sellers with Staggered animations */}
+      <motion.div 
+        variants={listContainerVariants}
+        initial="hidden"
+        animate="show"
+        className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start"
+      >
+        {displayedSellersData.map(item => {
+          const balance = getBalanceStatus(item.aVistaVal, item.crediarioVal);
+          const isExpanded = !!expandedSellers[item.id];
+
+          return (
+            <motion.div
+              key={item.id}
+              variants={cardVariants}
+              layout
+              className={`bg-white rounded-2xl border transition-all duration-300 relative overflow-hidden flex flex-col justify-between ${
+                isExpanded 
+                  ? 'border-slate-200 shadow-md p-4 space-y-3.5' 
+                  : 'border-slate-150/80 shadow-xs hover:shadow-sm p-3.5 space-y-2.5 cursor-pointer hover:border-slate-300/80'
+              }`}
+              onClick={() => {
+                if (!isExpanded) {
+                  toggleExpand(item.id);
+                }
+              }}
+            >
+              {/* Colored aesthetic subtle top bar indicator */}
+              <div 
+                className="absolute top-0 left-0 right-0 h-1" 
+                style={{ backgroundColor: item.cor }}
+              />
+
+              <div className="w-full">
+                {/* Header section of individual card */}
+                <div 
+                  className="flex justify-between items-start select-none"
+                  onClick={(e) => {
+                    if (isExpanded) {
+                      e.stopPropagation();
+                      toggleExpand(item.id);
+                    }
+                  }}
+                >
+                  <div 
+                    className="flex items-center gap-3"
+                    onClick={(e) => {
+                      if (isExpanded) {
+                        e.stopPropagation();
+                        toggleExpand(item.id);
+                      }
+                    }}
+                  >
+                    {/* iOS double-ring animated glow avatar */}
+                    <div 
+                      className="relative p-0.5 rounded-full flex items-center justify-center transition-transform hover:scale-105"
+                      style={{ border: `2px solid ${item.cor}30` }}
+                    >
+                      <div
+                        className="w-10 h-10 rounded-full flex items-center justify-center text-[11px] font-black text-white shadow-inner relative"
+                        style={{ 
+                          background: `linear-gradient(135deg, ${item.cor}, ${item.cor}dd)`,
+                          boxShadow: `0 3px 8px ${item.cor}30` 
+                        }}
+                      >
+                        {item.avatar}
+                        
+                        {/* Custom visual achievement status badges */}
+                        {item.pct >= 100 && (
+                          <span className="absolute -top-1 -right-1 bg-amber-500 text-white rounded-full p-0.5 shadow-md border border-white">
+                            <Flame className="w-2.5 h-2.5 fill-white" />
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <h3 className="text-sm font-black text-slate-800 tracking-tight hover:text-indigo-600 transition-colors">
+                          {item.nome}
+                        </h3>
+                      </div>
+                      <div className="flex items-center gap-1.2 text-[10px] text-slate-400 font-extrabold tracking-wide uppercase">
+                        <Briefcase className="w-3 h-3 text-slate-300" />
+                        <span>{item.cargo}</span>
+                        <span className="text-slate-200">•</span>
+                        <span className="flex items-center gap-0.5 font-bold">
+                          {item.canal === 'Online' ? (
+                            <span className="text-cyan-600 flex items-center gap-0.5 bg-cyan-50 px-1.5 py-0.5 rounded-md border border-cyan-100/50">
+                              <Smartphone className="w-2.5 h-2.5" /> ONLINE
+                            </span>
+                          ) : (
+                            <span className="text-blue-600 flex items-center gap-0.5 bg-blue-50 px-1.5 py-0.5 rounded-md border border-blue-100/50">
+                              <Building2 className="w-2.5 h-2.5" /> FÍSICO
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Actions Area */}
+                  <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center gap-0.5">
+                      <motion.button
+                        whileHover={{ scale: 1.1, backgroundColor: '#f1f5f9' }}
+                        whileTap={{ scale: 0.9 }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenEditForm(item.vendedorObj);
+                        }}
+                        title="Editar"
+                        className="p-1 text-slate-400 hover:text-slate-800 rounded-lg transition-all cursor-pointer bg-slate-50 border border-slate-100"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </motion.button>
+                      
+                      {deleteConfirmId === item.id ? (
+                        <div className="flex items-center gap-1 bg-rose-50 border border-rose-100 rounded-xl p-0.5" onClick={(e) => e.stopPropagation()}>
+                          <span className="text-[9px] font-black text-rose-600 px-1.5 uppercase tracking-wider">Confirmar?</span>
+                          <motion.button
+                            whileTap={{ scale: 0.9 }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDeleteVendedor(item.id);
+                              setDeleteConfirmId(null);
+                            }}
+                            className="p-1 bg-rose-600 text-white rounded-lg hover:bg-rose-700 transition-all cursor-pointer shadow-xs"
+                          >
+                            <Check className="w-3 h-3" />
+                          </motion.button>
+                          <motion.button
+                            whileTap={{ scale: 0.9 }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteConfirmId(null);
+                            }}
+                            className="p-1 bg-slate-200 text-slate-600 rounded-lg hover:bg-slate-300 transition-all cursor-pointer"
+                          >
+                            <X className="w-3 h-3" />
+                          </motion.button>
+                        </div>
+                      ) : (
+                        <motion.button
+                          whileHover={{ scale: 1.1, backgroundColor: '#fef2f2' }}
+                          whileTap={{ scale: 0.9 }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteConfirmId(item.id);
+                          }}
+                          title="Remover"
+                          className="p-1 text-slate-400 hover:text-rose-600 rounded-lg transition-all cursor-pointer bg-slate-50 border border-slate-100"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </motion.button>
+                      )}
+                    </div>
+                    
+                    <motion.button
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleExpand(item.id);
+                      }}
+                      className="p-1 text-slate-400 hover:text-slate-800 rounded-lg transition-all cursor-pointer ml-1"
+                    >
+                      {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                    </motion.button>
+                  </div>
+                </div>
+
+                {/* Collapsed simple view */}
+                {!isExpanded && (
+                  <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10.5px] font-medium text-slate-500">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-extrabold text-slate-400">FATURAMENTO:</span>
+                      <span className="font-black text-indigo-600">{formatCurrency(item.realizadoVal)}</span>
+                      <span className="text-slate-300">/</span>
+                      <span className="font-bold text-slate-500">{formatCurrency(item.metaVal)}</span>
+                    </div>
+                    
+                    <div className="flex items-center gap-1.5">
+                      <span className={`text-[8.5px] font-extrabold px-1.5 py-0.5 rounded-md border ${balance.color} scale-95`}>
+                        {balance.type === 'balanced' ? 'Ideal 50/50' : balance.type === 'high-avista' ? 'Mais À Vista' : 'Mais Crediário'}
+                      </span>
+                      <span style={{ color: item.cor }} className="font-black flex items-center gap-0.5 text-xs bg-slate-50 px-2 py-0.5 rounded-lg border border-slate-100/50">
+                        {item.pct.toFixed(0)}%
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Interactive Apple-style expanded container */}
+                <AnimatePresence>
+                  {isExpanded && (
+                    <motion.div 
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ type: 'spring', stiffness: 220, damping: 25 }}
+                      className="overflow-hidden"
+                    >
+                      <div className="space-y-4 mt-4.5 pt-4 border-t border-slate-100">
+                        
+                        {/* Goals card compartment */}
+                        <div className="bg-slate-50/60 rounded-2xl p-4 border border-slate-100 space-y-4 relative group">
+                          
+                          <div className="flex justify-between items-center pb-1">
+                            <span className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                              <Target className="w-4 h-4 text-indigo-500" />
+                              Meta de {formatMonthFull(mesSelecionado)}
+                            </span>
+
+                            <motion.button
+                              whileHover={{ scale: 1.03 }}
+                              whileTap={{ scale: 0.97 }}
+                              onClick={() => handleOpenMetaForm(item.id)}
+                              className="bg-white hover:bg-slate-50 text-slate-700 font-extrabold text-[10px] px-3 py-1.5 rounded-lg border border-slate-200 transition-all flex items-center gap-1 cursor-pointer shadow-3xs"
+                            >
+                              <Edit2 className="w-3 h-3 text-slate-500" />
+                              <span>Ajustar Meta</span>
+                            </motion.button>
+                          </div>
+                          
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="bg-white p-3 rounded-xl border border-slate-200/40">
+                              <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wider block">Meta Prevista</span>
+                              <p className="text-sm font-black text-slate-800 mt-0.5">
+                                {item.metaVal > 0 ? formatCurrency(item.metaVal) : 'R$ 0,00'}
+                              </p>
+                            </div>
+                            <div className="bg-white p-3 rounded-xl border border-slate-200/40">
+                              <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wider block">Faturado Real</span>
+                              <p className="text-sm font-black text-indigo-600 mt-0.5">
+                                {item.realizadoVal > 0 ? formatCurrency(item.realizadoVal) : 'R$ 0,00'}
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Dynamic Apple-style indicator track */}
+                          {item.metaVal > 0 && (
+                            <div className="space-y-1.5">
+                              <div className="flex justify-between text-[10px] font-black uppercase tracking-wider">
+                                <span className="text-slate-400">Progresso do Atingimento</span>
+                                <span style={{ color: item.cor }} className="flex items-center gap-1 bg-white px-2 py-0.5 rounded-md border border-slate-100 shadow-3xs font-extrabold">
+                                  {item.pct >= 100 && <Sparkles className="w-3 h-3" />}
+                                  {item.pct.toFixed(1)}%
+                                </span>
+                              </div>
+                              <div className="w-full h-2.5 bg-slate-200/60 rounded-full overflow-hidden relative border border-slate-100/50">
+                                <motion.div 
+                                  initial={{ width: 0 }}
+                                  animate={{ width: `${Math.min(item.pct, 100)}%` }}
+                                  transition={{ type: 'spring', stiffness: 80, damping: 15 }}
+                                  className="h-full rounded-full relative"
+                                  style={{ backgroundColor: item.cor }}
+                                >
+                                  {/* Dynamic animated glow line */}
+                                  <div className="absolute inset-y-0 right-0 w-2 bg-white/30 rounded-r-full blur-xs" />
+                                </motion.div>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Cash & Installment Division Panel */}
+                          <div className="pt-3.5 border-t border-slate-200/60 space-y-3">
+                            <div className="flex justify-between items-center">
+                              <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                                <Layers className="w-3.5 h-3.5 text-slate-400" />
+                                Divisão de Vendas (Ideal 50% / 50%)
+                              </span>
+                              <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-full border ${balance.color}`}>
+                                {balance.label}
+                              </span>
+                            </div>
+
+                            {/* Symmetrical comparative numbers cards */}
+                            <div className="grid grid-cols-2 gap-3">
+                              <div className="bg-white p-2.5 rounded-xl border border-slate-200/30">
+                                <span className="text-[9px] font-extrabold text-emerald-600 uppercase block tracking-wider">À Vista</span>
+                                <div className="flex items-baseline gap-1 mt-0.5 flex-wrap">
+                                  <span className="font-extrabold text-slate-700 text-xs">{formatCurrency(item.aVistaVal)}</span>
+                                  <span className="text-[10px] font-black text-emerald-600">({balance.pctAV.toFixed(0)}%)</span>
+                                </div>
+                              </div>
+                              <div className="bg-white p-2.5 rounded-xl border border-slate-200/30">
+                                <span className="text-[9px] font-extrabold text-indigo-600 uppercase block tracking-wider">Crediário</span>
+                                <div className="flex items-baseline gap-1 mt-0.5 flex-wrap">
+                                  <span className="font-extrabold text-slate-700 text-xs">{formatCurrency(item.crediarioVal)}</span>
+                                  <span className="text-[10px] font-black text-indigo-600">({balance.pctCr.toFixed(0)}%)</span>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Dual-colored Proportion Meter */}
+                            <div className="space-y-1.5">
+                              <div className="relative w-full h-3 bg-slate-100 rounded-full flex overflow-hidden border border-slate-200/40 shadow-inner">
+                                {/* Centered 50/50 balance visual hairline anchor */}
+                                <div className="absolute left-1/2 top-0 bottom-0 w-0.5 bg-white z-10" />
+                                
+                                <motion.div 
+                                  initial={{ width: 0 }}
+                                  animate={{ width: `${balance.pctAV}%` }}
+                                  className="h-full bg-emerald-500 relative"
+                                  title={`À Vista: ${balance.pctAV.toFixed(0)}%`}
+                                />
+                                <motion.div 
+                                  initial={{ width: 0 }}
+                                  animate={{ width: `${balance.pctCr}%` }}
+                                  className="h-full bg-indigo-500 relative"
+                                  title={`Crediário: ${balance.pctCr.toFixed(0)}%`}
+                                />
+                              </div>
+                              
+                              <div className="flex justify-between items-center text-[10px] font-extrabold tracking-wider text-slate-400 px-0.5 uppercase">
+                                <span className="text-emerald-600">À Vista ({balance.pctAV.toFixed(0)}%)</span>
+                                <span className="text-indigo-600">Crediário ({balance.pctCr.toFixed(0)}%)</span>
+                              </div>
+                            </div>
+
+                            {/* Proactive insight box */}
+                            <div className="text-[11px] text-slate-600 leading-relaxed bg-white p-3 rounded-xl border border-slate-200/30 flex items-start gap-2 shadow-3xs">
+                              <span className="text-indigo-500 font-extrabold">💡 Dica Comercial:</span>
+                              <p className="font-medium italic text-slate-500">{balance.suggestion}</p>
+                            </div>
+                          </div>
+
+                          {/* Add Daily Sale Interactive Action button */}
+                          <div className="pt-3 border-t border-slate-200/60">
+                            <motion.button
+                              whileHover={{ scale: 1.01, filter: 'brightness(1.03)' }}
+                              whileTap={{ scale: 0.99 }}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenQuickAdd(item.id, item.nome, item.cor);
+                              }}
+                              style={{ backgroundColor: item.cor }}
+                              className="w-full py-2.5 text-white text-xs font-extrabold rounded-xl shadow-xs active:scale-[0.98] transition-all duration-150 cursor-pointer flex items-center justify-center gap-1.5"
+                            >
+                              <Plus className="w-4 h-4 stroke-[3px]" />
+                              <span>Alimentar Venda do Dia (Faturamento)</span>
+                            </motion.button>
+                          </div>
+                        </div>
+
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            </motion.div>
+          );
+        })}
+      </motion.div>
+
+      {/* Edit/Add Vendedor Modal Overlay (iOS Glass Sheet style) */}
+      <AnimatePresence>
+        {(showAddForm || editingVendedor) && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-md">
+            <motion.div
+              initial={{ scale: 0.96, opacity: 0, y: 12 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.96, opacity: 0, y: 12 }}
+              transition={{ type: 'spring', stiffness: 350, damping: 28 }}
+              className="bg-white rounded-3xl p-6 shadow-2xl w-full max-w-md border border-slate-100 max-h-[92vh] overflow-y-auto"
+            >
+              <div className="flex justify-between items-center mb-5 border-b border-slate-100 pb-3">
+                <div>
+                  <h3 className="text-base font-black text-slate-800 tracking-tight">
+                    {editingVendedor ? 'Editar Cadastro Comercial' : 'Novo Cadastro Comercial'}
+                  </h3>
+                  <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">Ficha do Colaborador</p>
+                </div>
+                <motion.button
+                  whileTap={{ scale: 0.9 }}
+                  onClick={() => {
+                    setShowAddForm(false);
+                    setEditingVendedor(null);
+                  }}
+                  className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 transition-colors cursor-pointer border border-slate-100"
+                >
+                  <X className="w-4 h-4" />
+                </motion.button>
+              </div>
+
+              <form onSubmit={handleSaveVendedor} className="space-y-4">
+                <div>
+                  <label htmlFor="form-nome" className="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">Nome Completo</label>
+                  <input
+                    id="form-nome"
+                    type="text"
+                    required
+                    value={nome}
+                    onChange={(e) => setNome(e.target.value)}
+                    placeholder="Ex: Ana Clara Silva"
+                    className="w-full bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2.5 text-xs font-bold focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:outline-hidden text-slate-800 placeholder-slate-400 shadow-3xs transition-all"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="form-cargo" className="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">Cargo / Atribuição</label>
+                  <input
+                    id="form-cargo"
+                    type="text"
+                    value={cargo}
+                    onChange={(e) => setCargo(e.target.value)}
+                    placeholder="Ex: Consultor de Vendas ou Supervisor"
+                    className="w-full bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2.5 text-xs font-bold focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:outline-hidden text-slate-800 placeholder-slate-400 shadow-3xs transition-all"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="form-email" className="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">E-mail de Contato (Opcional)</label>
+                  <input
+                    id="form-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Ex: ana.silva@empresa.com"
+                    className="w-full bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2.5 text-xs font-bold focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:outline-hidden text-slate-800 placeholder-slate-400 shadow-3xs transition-all"
+                  />
+                </div>
+
+                {/* Canal de Atuação Segmented Control */}
+                <div className="space-y-1.5">
+                  <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider">Canal de Vendas Atribuído</label>
+                  <SegmentedControl<'Físico' | 'Online'>
+                    options={['Físico', 'Online']}
+                    selected={canal}
+                    onChange={setCanal}
+                    getLabel={(val) => val === 'Físico' ? 'Loja Física' : 'Online / Whats'}
+                    getIcon={(val) => val === 'Físico' ? <Building2 className="w-3.5 h-3.5" /> : <Smartphone className="w-3.5 h-3.5" />}
+                  />
+                </div>
+
+                {/* Color Palette Picker with dynamic concentric focus rings */}
+                <div>
+                  <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-2.5 flex items-center gap-1">
+                    <Palette className="w-3.5 h-3.5 text-slate-400" />
+                    Identidade Visual (Cor do Gráfico)
+                  </label>
+                  <div className="grid grid-cols-8 gap-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-200/40">
+                    {PRESET_COLORS.map(c => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => setCor(c)}
+                        className={`w-7 h-7 rounded-full border-2 transition-all relative flex items-center justify-center ${cor === c ? 'scale-110 shadow-sm border-slate-800' : 'border-transparent hover:scale-105'}`}
+                        style={{ backgroundColor: c }}
+                      >
+                        {cor === c && (
+                          <div className="w-1.5 h-1.5 rounded-full bg-white" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t border-slate-100 flex gap-2 justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAddForm(false);
+                      setEditingVendedor(null);
+                    }}
+                    className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold text-xs rounded-xl transition-colors cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs rounded-xl flex items-center gap-1 transition-colors cursor-pointer shadow-sm"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    Salvar Colaborador
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Set Meta Modal overlay (iOS Glass Sheet style) */}
+      <AnimatePresence>
+        {showMetaForm && (() => {
+          const currentVendedor = vendedores.find(v => v.id === showMetaForm.vendedorId);
+          return (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-md">
+              <motion.div
+                initial={{ scale: 0.96, opacity: 0, y: 12 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                exit={{ scale: 0.96, opacity: 0, y: 12 }}
+                transition={{ type: 'spring', stiffness: 350, damping: 28 }}
+                className="bg-white rounded-3xl p-6 shadow-2xl w-full max-w-md border border-slate-100 max-h-[92vh] overflow-y-auto"
+              >
+                <div className="flex justify-between items-center mb-5 border-b border-slate-100 pb-3">
+                  <div>
+                    <h3 className="text-base font-black text-slate-800 tracking-tight">Estipular Meta Mensal</h3>
+                    <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">
+                      Colaborador:{' '}
+                      <span className="font-extrabold text-slate-700" style={{ color: currentVendedor?.cor }}>
+                        {currentVendedor?.nome}
+                      </span>
+                    </p>
+                  </div>
+                  <motion.button
+                    whileTap={{ scale: 0.9 }}
+                    onClick={() => setShowMetaForm(null)}
+                    className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 transition-colors cursor-pointer border border-slate-100"
+                  >
+                    <X className="w-4 h-4" />
+                  </motion.button>
+                </div>
+
+                <form onSubmit={handleSaveMeta} className="space-y-4">
+                  <div>
+                    <label htmlFor="meta-mes" className="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5 flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                      Período de Apuração (Mês)
+                    </label>
+                    <input
+                      id="meta-mes"
+                      type="month"
+                      required
+                      value={metaMes}
+                      onChange={(e) => handleMesChangeForMeta(e.target.value, showMetaForm.vendedorId)}
+                      className="w-full bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2.5 text-xs font-black focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:outline-hidden text-slate-800 shadow-3xs"
+                    />
+                  </div>
+
+                  <div className="bg-indigo-50/30 p-4 rounded-2xl border border-indigo-100/60 space-y-4.5">
+                    <div className="flex items-center gap-1.5 border-b border-indigo-100/40 pb-2 mb-1.5">
+                      {currentVendedor?.canal === 'Online' ? (
+                        <>
+                          <Smartphone className="w-4 h-4 text-cyan-600" />
+                          <h4 className="text-[10px] font-black text-cyan-800 uppercase tracking-wider">📱 Atuação Online & WhatsApp</h4>
+                        </>
+                      ) : (
+                        <>
+                          <Building2 className="w-4 h-4 text-blue-600" />
+                          <h4 className="text-[10px] font-black text-blue-800 uppercase tracking-wider">🏬 Atuação Loja Física</h4>
+                        </>
+                      )}
+                    </div>
+
+                    <div>
+                      <label htmlFor="meta-valor" className="block text-[9px] font-black text-slate-400 uppercase tracking-wider mb-1">Meta de Vendas (R$)</label>
+                      <div className="relative">
+                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-bold">R$</span>
+                        <input
+                          id="meta-valor"
+                          type="number"
+                          required
+                          min="0"
+                          value={valorMeta === 0 ? '' : valorMeta}
+                          onChange={(e) => setValorMeta(Number(e.target.value))}
+                          placeholder="Ex: 15000"
+                          className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3.5 py-2.5 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:outline-hidden text-slate-800 font-extrabold shadow-3xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="meta-avista" className="block text-[9px] font-black text-slate-400 uppercase tracking-wider mb-1">Faturado Acumulado À Vista (R$)</label>
+                      <div className="relative">
+                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-bold">R$</span>
+                        <input
+                          id="meta-avista"
+                          type="number"
+                          required
+                          min="0"
+                          value={valorAVista}
+                          onChange={(e) => setValorAVista(Number(e.target.value))}
+                          placeholder="Ex: 8000"
+                          className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3.5 py-2.5 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:outline-hidden text-slate-800 font-extrabold shadow-3xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="meta-crediario" className="block text-[9px] font-black text-slate-400 uppercase tracking-wider mb-1">Faturado Acumulado Crediário (R$)</label>
+                      <div className="relative">
+                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-bold">R$</span>
+                        <input
+                          id="meta-crediario"
+                          type="number"
+                          required
+                          min="0"
+                          value={valorCrediario}
+                          onChange={(e) => setValorCrediario(Number(e.target.value))}
+                          placeholder="Ex: 7000"
+                          className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3.5 py-2.5 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:outline-hidden text-slate-800 font-extrabold shadow-3xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="pt-2.5 border-t border-indigo-100 flex justify-between items-center text-xs">
+                      <span className="font-extrabold text-slate-500">Realizado Comercial Total:</span>
+                      <span className="font-black text-indigo-600">{formatCurrency(valorAVista + valorCrediario)}</span>
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-100 flex gap-2 justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setShowMetaForm(null)}
+                      className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold text-xs rounded-xl transition-colors cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs rounded-xl flex items-center gap-1 transition-colors cursor-pointer shadow-sm"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      Salvar Planejamento
+                    </button>
+                  </div>
+                </form>
+              </motion.div>
+            </div>
+          );
+        })()}
+      </AnimatePresence>
+
+      {/* Quick Add Daily Sale Modal Overlay */}
+      <AnimatePresence>
+        {showQuickAdd && (() => {
+          return (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-md">
+              <motion.div
+                initial={{ scale: 0.96, opacity: 0, y: 12 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                exit={{ scale: 0.96, opacity: 0, y: 12 }}
+                transition={{ type: 'spring', stiffness: 350, damping: 28 }}
+                className="bg-white rounded-3xl p-6 shadow-2xl w-full max-w-md border border-slate-100 max-h-[92vh] overflow-y-auto"
+              >
+                <div className="flex justify-between items-center mb-5 border-b border-slate-100 pb-3">
+                  <div>
+                    <h3 className="text-base font-black text-slate-800 tracking-tight flex items-center gap-1.5">
+                      <Sparkles className="w-5 h-5 text-indigo-500" />
+                      Alimentar Venda do Dia
+                    </h3>
+                    <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-1">
+                      Colaborador:{' '}
+                      <span className="font-black" style={{ color: showQuickAdd.cor }}>
+                        {showQuickAdd.nomeVendedor}
+                      </span>
+                    </p>
+                  </div>
+                  <motion.button
+                    whileTap={{ scale: 0.9 }}
+                    onClick={() => setShowQuickAdd(null)}
+                    className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 transition-colors cursor-pointer border border-slate-100"
+                  >
+                    <X className="w-4 h-4" />
+                  </motion.button>
+                </div>
+
+                <form onSubmit={handleSaveQuickAdd} className="space-y-4">
+
+                  {/* Canal de Venda Segmented Control */}
+                  <div className="space-y-2">
+                    <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                      Origem da Venda (Canal)
+                    </label>
+                    <SegmentedControl<'Físico' | 'Online'>
+                      options={['Físico', 'Online']}
+                      selected={canalLancamento}
+                      onChange={setCanalLancamento}
+                      getLabel={(val) => val === 'Físico' ? 'Loja Física' : 'Online / Whats'}
+                      getIcon={(val) => val === 'Físico' ? <Building2 className="w-3.5 h-3.5" /> : <Smartphone className="w-3.5 h-3.5" />}
+                    />
+                  </div>
+
+                  {/* Vendas Inputs depending on active canal */}
+                  <div className={`p-4 rounded-2xl border space-y-4 transition-all duration-350 ${
+                    canalLancamento === 'Online' 
+                      ? 'bg-cyan-50/30 border-cyan-100/55' 
+                      : 'bg-blue-50/30 border-blue-100/55'
+                  }`}>
+                    <div className="flex items-center justify-between border-b pb-2 mb-1 border-slate-100">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                        {canalLancamento === 'Online' ? <Smartphone className="w-3.5 h-3.5 text-cyan-600" /> : <Building2 className="w-3.5 h-3.5 text-blue-600" />}
+                        Lançamento: {canalLancamento === 'Online' ? 'Online / WhatsApp' : 'Loja Física'}
+                      </span>
+                    </div>
+
+                    <div>
+                      <label htmlFor="quick-avista-valor" className="block text-[9px] font-black text-slate-400 uppercase tracking-wider mb-1.5 flex items-center justify-between">
+                        <span>Faturar À Vista (R$)</span>
+                        <span className="text-[9px] text-slate-400 font-medium lowercase">dinheiro, pix, debito</span>
+                      </label>
+                      <div className="relative">
+                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-bold">R$</span>
+                        <input
+                          id="quick-avista-valor"
+                          type="text"
+                          value={valorAVistaLancamento}
+                          onChange={(e) => setValorAVistaLancamento(e.target.value)}
+                          placeholder="Ex: 500,00"
+                          className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3.5 py-2.5 text-xs font-black text-slate-800 focus:ring-2 focus:ring-indigo-500/20 focus:outline-hidden shadow-3xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="quick-crediario-valor" className="block text-[9px] font-black text-slate-400 uppercase tracking-wider mb-1.5 flex items-center justify-between">
+                        <span>Faturar Crediário (R$)</span>
+                        <span className="text-[9px] text-slate-400 font-medium lowercase">boleto, crediário, parcelas</span>
+                      </label>
+                      <div className="relative">
+                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-bold">R$</span>
+                        <input
+                          id="quick-crediario-valor"
+                          type="text"
+                          value={valorCrediarioLancamento}
+                          onChange={(e) => setValorCrediarioLancamento(e.target.value)}
+                          placeholder="Ex: 500,00"
+                          className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3.5 py-2.5 text-xs font-black text-slate-800 focus:ring-2 focus:ring-indigo-500/20 focus:outline-hidden shadow-3xs"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-100 flex gap-2 justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setShowQuickAdd(null)}
+                      className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold text-xs rounded-xl transition-colors cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <motion.button
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
+                      type="submit"
+                      className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm shadow-emerald-600/10"
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      Lançar Vendas
+                    </motion.button>
+                  </div>
+                </form>
+              </motion.div>
+            </div>
+          );
+        })()}
+      </AnimatePresence>
+    </div>
+  );
+}

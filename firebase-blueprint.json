@@ -1,0 +1,197 @@
+{
+  "entities": {
+    "Vendedor": {
+      "title": "Vendedor",
+      "description": "Salesperson profile details including names, roles, channel, and UI colors.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "nome": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "cargo": {
+          "type": "string"
+        },
+        "cor": {
+          "type": "string"
+        },
+        "avatar": {
+          "type": "string"
+        },
+        "canal": {
+          "type": "string",
+          "enum": [
+            "Físico",
+            "Online"
+          ]
+        },
+        "vendedorPrincipalId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "nome",
+        "email",
+        "cargo",
+        "cor",
+        "canal"
+      ]
+    },
+    "Recebimento": {
+      "title": "Recebimento",
+      "description": "Log of financial receipts / payments received.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "vendedorId": {
+          "type": "string"
+        },
+        "data": {
+          "type": "string"
+        },
+        "valor": {
+          "type": "number"
+        },
+        "descricao": {
+          "type": "string"
+        },
+        "formaPagamento": {
+          "type": "string",
+          "enum": [
+            "Pix",
+            "Boleto",
+            "Cartão",
+            "Dinheiro",
+            "Outro"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "vendedorId",
+        "data",
+        "valor",
+        "descricao",
+        "formaPagamento"
+      ]
+    },
+    "Meta": {
+      "title": "Meta",
+      "description": "Monthly targets and actual sales / progress for a salesperson.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "vendedorId": {
+          "type": "string"
+        },
+        "mes": {
+          "type": "string"
+        },
+        "valorMeta": {
+          "type": "number"
+        },
+        "valorRealizado": {
+          "type": "number"
+        },
+        "valorAVista": {
+          "type": "number"
+        },
+        "valorCrediario": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "vendedorId",
+        "mes",
+        "valorMeta",
+        "valorRealizado",
+        "valorAVista",
+        "valorCrediario"
+      ]
+    },
+    "MetaGeral": {
+      "title": "MetaGeral",
+      "description": "Store-wide targets, working days, and manually entered cash/card realizations.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "mes": {
+          "type": "string"
+        },
+        "vendasMeta": {
+          "type": "number"
+        },
+        "vendasRealizadoOverride": {
+          "type": "number"
+        },
+        "duplicatasMeta": {
+          "type": "number"
+        },
+        "duplicatasRealizadoOverride": {
+          "type": "number"
+        },
+        "recebimentosMeta": {
+          "type": "number"
+        },
+        "recebimentosRealizadoOverride": {
+          "type": "number"
+        },
+        "entradasCaixaRealizado": {
+          "type": "number"
+        },
+        "recebimentosCartaoRealizado": {
+          "type": "number"
+        },
+        "diasUteis": {
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "mes",
+        "vendasMeta",
+        "duplicatasMeta",
+        "recebimentosMeta"
+      ]
+    }
+  },
+  "firestore": {
+    "vendedores/{vendedorId}": {
+      "schema": {
+        "$ref": "#/entities/Vendedor"
+      },
+      "description": "Salespeople collection"
+    },
+    "recebimentos/{recebimentoId}": {
+      "schema": {
+        "$ref": "#/entities/Recebimento"
+      },
+      "description": "All financial receipts recorded"
+    },
+    "metas/{metaId}": {
+      "schema": {
+        "$ref": "#/entities/Meta"
+      },
+      "description": "Individual monthly targets and status"
+    },
+    "metasGerais/{metaGeralId}": {
+      "schema": {
+        "$ref": "#/entities/MetaGeral"
+      },
+      "description": "Store-wide totals, general goals, overrides and custom calendars"
+    }
+  }
+}

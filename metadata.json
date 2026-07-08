@@ -1,0 +1,8 @@
+{
+  "name": "Vendas & Metas",
+  "description": "Painel intuitivo de controle de vendas, recebimentos e metas individuais de vendedores com gráficos comparativos mensais.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
