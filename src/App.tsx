@@ -8,13 +8,11 @@ import {
 } from './data/mockData';
 import DashboardOverview from './components/DashboardOverview';
 import SellersList from './components/SellersList';
-import MonthlyComparison from './components/MonthlyComparison';
 import GerenteMais from './components/GerenteMais';
 import { 
   LayoutDashboard, 
   Users, 
   DollarSign, 
-  BarChart3, 
   RotateCcw,
   Target,
   Shield
@@ -22,6 +20,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 
 import { db, handleFirestoreError, OperationType } from './lib/firebase';
+import { getDefaultWorkingDays } from './utils';
 import { 
   collection, 
   doc, 
@@ -266,6 +265,53 @@ export default function App() {
     }
   };
 
+  const handleAddMonth = async (mes: string) => {
+    // Check if the month already exists
+    const monthExists = metasGerais.some(mg => mg.mes === mes) || metas.some(m => m.mes === mes);
+    if (monthExists) {
+      alert('Este mês já existe no sistema.');
+      return;
+    }
+
+    try {
+      // Create new MetaGeral for the month with standard defaults
+      const mgId = `mg_${Date.now()}`;
+      const defaultMg: MetaGeral = {
+        id: mgId,
+        mes,
+        vendasMeta: 100000,
+        duplicatasMeta: 50000,
+        recebimentosMeta: 80000,
+        diasUteis: getDefaultWorkingDays(mes),
+        entradasCaixaRealizado: 0,
+        recebimentosCartaoRealizado: 0
+      };
+      await setDoc(doc(db, 'metasGerais', mgId), cleanData(defaultMg));
+
+      // Create empty/default Meta targets for each salesman
+      const batch = writeBatch(db);
+      vendedores.forEach(v => {
+        const metaId = `meta_${v.id}_${mes.replace('-', '')}`;
+        const newMeta: Meta = {
+          id: metaId,
+          vendedorId: v.id,
+          mes,
+          valorMeta: 20000, // Default 20k target
+          valorRealizado: 0,
+          valorAVista: 0,
+          valorCrediario: 0
+        };
+        batch.set(doc(db, 'metas', metaId), cleanData(newMeta));
+      });
+      await batch.commit();
+
+      setMesSelecionado(mes);
+    } catch (err) {
+      console.error("Error creating new month:", err);
+      alert('Erro ao criar novo mês comercial.');
+    }
+  };
+
   // Database Reset
   const handleResetData = async () => {
     if (confirm('Atenção: Isso redefinirá TODOS os dados comerciais ONLINE no Firestore para a demonstração original. Isso apagará vendedores cadastrados por você. Deseja continuar?')) {
@@ -331,6 +377,7 @@ export default function App() {
             mesSelecionado={mesSelecionado}
             setMesSelecionado={setMesSelecionado}
             onNavigateToTab={setActiveTab}
+            onAddMonth={handleAddMonth}
           />
         );
       case 'vendedores':
@@ -342,16 +389,6 @@ export default function App() {
             onEditVendedor={handleEditVendedor}
             onDeleteVendedor={handleDeleteVendedor}
             onSetMeta={handleSetMeta}
-            mesSelecionado={mesSelecionado}
-          />
-        );
-      case 'graficos':
-        return (
-          <MonthlyComparison
-            vendedores={vendedores}
-            recebimentos={recebimentos}
-            metas={metas}
-            metasGerais={metasGerais}
             mesSelecionado={mesSelecionado}
           />
         );
@@ -377,136 +414,165 @@ export default function App() {
 
   if (!isDataLoaded) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
-        <div className="text-center space-y-4">
-          <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto" />
-          <h2 className="text-lg font-black text-slate-800 tracking-tight">Conectando ao banco de dados online...</h2>
-          <p className="text-xs text-slate-400 font-semibold tracking-wide uppercase">Sincronizando faturamentos e metas em tempo real</p>
+      <div className="min-h-screen bg-slate-50/50 flex flex-col items-center justify-center p-6 relative overflow-hidden">
+        {/* Apple style ambient blurred circle in background */}
+        <div className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full bg-indigo-500/5 blur-[120px] pointer-events-none" />
+        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 rounded-full bg-cyan-500/5 blur-[120px] pointer-events-none" />
+        
+        <div className="text-center space-y-6 relative z-10 max-w-sm">
+          {/* iOS 26 dynamic dual concentric ring loading indicator */}
+          <div className="relative w-16 h-16 mx-auto">
+            <motion.div 
+              animate={{ rotate: 360 }}
+              transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
+              className="absolute inset-0 rounded-full border-4 border-indigo-600/10 border-t-indigo-600"
+            />
+            <motion.div 
+              animate={{ rotate: -360 }}
+              transition={{ repeat: Infinity, duration: 1.5, ease: "linear" }}
+              className="absolute inset-2 rounded-full border-4 border-cyan-500/10 border-t-cyan-500"
+            />
+          </div>
+          <div className="space-y-2">
+            <h2 className="text-xl font-extrabold text-slate-800 tracking-tight font-display">Sincronizando Banco de Dados</h2>
+            <p className="text-[10px] text-slate-400 font-extrabold tracking-wider uppercase">Carregando faturamentos e metas em tempo real</p>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 font-sans flex flex-col justify-between pb-24 md:pb-6">
+    <div className="min-h-screen bg-slate-50/60 text-slate-800 font-sans flex flex-col justify-between pb-28 md:pb-6 relative selection:bg-indigo-100 selection:text-indigo-900">
+      {/* Apple style ambient background gradient glow */}
+      <div className="fixed top-0 left-1/4 w-[50vw] h-[40vh] rounded-full bg-indigo-500/[0.02] blur-[150px] pointer-events-none z-0" />
+      <div className="fixed bottom-0 right-1/4 w-[50vw] h-[40vh] rounded-full bg-cyan-500/[0.02] blur-[150px] pointer-events-none z-0" />
       
-      {/* Top Navigation Shell */}
-      <header className="bg-white border-b border-slate-100 shadow-3xs sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          
-          {/* Logo / Brand */}
+      {/* Top Navigation Shell (Desktop) */}
+      <header className="hidden lg:block bg-white/70 backdrop-blur-xl border-b border-slate-100 shadow-3xs sticky top-0 z-40">
+        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-600/10">
-              <Target className="w-5 h-5" />
+            <div className="w-8 h-8 rounded-xl bg-indigo-600 flex items-center justify-center shadow-md shadow-indigo-600/15">
+              <Target className="w-4.5 h-4.5 text-white" />
             </div>
             <div>
-              <h1 className="text-sm font-black text-slate-800 tracking-tight flex items-center gap-1">
-                Vendas & Metas
-                <span className="inline-flex items-center bg-indigo-50 border border-indigo-100 text-[9px] font-extrabold text-indigo-700 px-1.5 py-0.5 rounded-sm">
-                  PRO
-                </span>
-                <span className="inline-flex items-center gap-1 bg-emerald-50 border border-emerald-100 text-[9px] font-extrabold text-emerald-700 px-1.5 py-0.5 rounded-md ml-1 shrink-0">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Salvo Online
-                </span>
-              </h1>
-              <p className="text-[10px] text-slate-400 font-semibold tracking-wide uppercase">Gestão Visual Comercial</p>
+              <span className="text-sm font-black text-slate-900 tracking-tight block font-display leading-none">MetaVendas</span>
+              <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest mt-0.5 block">Gestão Comercial</span>
             </div>
           </div>
 
-          {/* Desktop Tab Buttons */}
-          <nav className="hidden lg:flex items-center gap-1 bg-slate-100/80 p-1.5 rounded-xl border border-slate-200/50">
+          {/* Desktop Tab Buttons with Sliding Indicator */}
+          <nav className="flex items-center gap-1.5 bg-slate-100/60 p-1 rounded-2xl border border-slate-200/40 relative">
             <button
               onClick={() => setActiveTab('dashboard')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${activeTab === 'dashboard' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+              className={`relative px-5 py-2 rounded-xl text-xs font-bold transition-colors duration-200 flex items-center gap-2 cursor-pointer z-10 ${activeTab === 'dashboard' ? 'text-slate-950 font-extrabold' : 'text-slate-500 hover:text-slate-800'}`}
             >
-              <LayoutDashboard className="w-4 h-4" />
-              Painel Geral
-            </button>
-            <button
-              onClick={() => setActiveTab('graficos')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${activeTab === 'graficos' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
-            >
-              <BarChart3 className="w-4 h-4" />
-              Gráficos Comparativos
+              {activeTab === 'dashboard' && (
+                <motion.div
+                  layoutId="activeTabPill"
+                  className="absolute inset-0 bg-white rounded-xl shadow-xs border border-slate-200/20 z-0"
+                  transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                />
+              )}
+              <LayoutDashboard className="w-4 h-4 relative z-10" />
+              <span className="relative z-10">Painel Geral</span>
             </button>
             <button
               onClick={() => setActiveTab('vendedores')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${activeTab === 'vendedores' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+              className={`relative px-5 py-2 rounded-xl text-xs font-bold transition-colors duration-200 flex items-center gap-2 cursor-pointer z-10 ${activeTab === 'vendedores' ? 'text-slate-950 font-extrabold' : 'text-slate-500 hover:text-slate-800'}`}
             >
-              <Users className="w-4 h-4" />
-              Colaboradores
+              {activeTab === 'vendedores' && (
+                <motion.div
+                  layoutId="activeTabPill"
+                  className="absolute inset-0 bg-white rounded-xl shadow-xs border border-slate-200/20 z-0"
+                  transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                />
+              )}
+              <Users className="w-4 h-4 relative z-10" />
+              <span className="relative z-10">Colaboradores</span>
             </button>
             <button
               onClick={() => setActiveTab('gerente-mais')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${activeTab === 'gerente-mais' ? 'bg-indigo-600 text-white shadow-sm' : 'text-indigo-600 hover:text-indigo-800 bg-indigo-50/50 hover:bg-indigo-50 border border-indigo-100/50'}`}
+              className={`relative px-5 py-2 rounded-xl text-xs font-black transition-colors duration-200 flex items-center gap-2 cursor-pointer z-10 ${activeTab === 'gerente-mais' ? 'text-white' : 'text-indigo-600 hover:text-indigo-800'}`}
             >
-              <Shield className="w-4 h-4 shrink-0" />
-              Gerente +
+              {activeTab === 'gerente-mais' && (
+                <motion.div
+                  layoutId="activeTabPill"
+                  className="absolute inset-0 bg-indigo-600 rounded-xl shadow-sm z-0"
+                  transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                />
+              )}
+              <Shield className="w-4 h-4 relative z-10" />
+              <span className="relative z-10">Gerente +</span>
             </button>
           </nav>
-
-          {/* Quick Controls: factory reset */}
-          <div className="flex items-center gap-3">
-            <button
-              onClick={handleResetData}
-              title="Redefinir Banco de Dados de Demonstração"
-              className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold border border-transparent hover:border-indigo-100"
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span className="hidden sm:inline">Dados Demo</span>
-            </button>
-          </div>
-
         </div>
       </header>
 
       {/* Main Container Stage */}
-      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1">
+      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 z-10">
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: 0.25, ease: "easeInOut" }}
           >
             {renderTabContent()}
           </motion.div>
         </AnimatePresence>
       </main>
 
-      {/* Bottom Navigation for Mobile Devices */}
-      <div className="lg:hidden fixed bottom-4 inset-x-4 z-40">
-        <nav className="bg-slate-900/95 backdrop-blur-md border border-white/10 rounded-2xl p-2 shadow-2xl flex justify-between items-center max-w-md mx-auto">
+      {/* Bottom Navigation for Mobile Devices (iOS 26 Floating Glass Bar) */}
+      <div className="lg:hidden fixed bottom-6 inset-x-4 z-40 max-w-sm mx-auto">
+        <nav className="bg-white/80 backdrop-blur-xl border border-slate-200/50 rounded-2xl p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.06)] flex justify-between items-center relative overflow-hidden">
+          
           <button
             onClick={() => setActiveTab('dashboard')}
-            className={`flex flex-col items-center justify-center flex-1 py-1 rounded-xl transition-colors cursor-pointer ${activeTab === 'dashboard' ? 'text-indigo-400' : 'text-slate-400'}`}
+            className={`flex flex-col items-center justify-center flex-1 py-2 rounded-xl transition-all relative z-10 cursor-pointer ${activeTab === 'dashboard' ? 'text-indigo-600' : 'text-slate-400'}`}
           >
-            <LayoutDashboard className="w-5 h-5" />
-            <span className="text-[9px] font-bold mt-0.5">Painel</span>
+            {activeTab === 'dashboard' && (
+              <motion.div
+                layoutId="activeMobileTabPill"
+                className="absolute inset-x-1.5 inset-y-1 bg-slate-50 rounded-xl border border-slate-100 z-0"
+                transition={{ type: "spring", stiffness: 350, damping: 28 }}
+              />
+            )}
+            <LayoutDashboard className="w-5.5 h-5.5 relative z-10" />
+            <span className="text-[9px] font-extrabold mt-0.5 relative z-10 uppercase tracking-wider">Painel</span>
           </button>
-          <button
-            onClick={() => setActiveTab('graficos')}
-            className={`flex flex-col items-center justify-center flex-1 py-1 rounded-xl transition-colors cursor-pointer ${activeTab === 'graficos' ? 'text-indigo-400' : 'text-slate-400'}`}
-          >
-            <BarChart3 className="w-5 h-5" />
-            <span className="text-[9px] font-bold mt-0.5">Gráficos</span>
-          </button>
+
           <button
             onClick={() => setActiveTab('vendedores')}
-            className={`flex flex-col items-center justify-center flex-1 py-1 rounded-xl transition-colors cursor-pointer ${activeTab === 'vendedores' ? 'text-indigo-400' : 'text-slate-400'}`}
+            className={`flex flex-col items-center justify-center flex-1 py-2 rounded-xl transition-all relative z-10 cursor-pointer ${activeTab === 'vendedores' ? 'text-indigo-600' : 'text-slate-400'}`}
           >
-            <Users className="w-5 h-5" />
-            <span className="text-[9px] font-bold mt-0.5">Colaboradores</span>
+            {activeTab === 'vendedores' && (
+              <motion.div
+                layoutId="activeMobileTabPill"
+                className="absolute inset-x-1.5 inset-y-1 bg-slate-50 rounded-xl border border-slate-100 z-0"
+                transition={{ type: "spring", stiffness: 350, damping: 28 }}
+              />
+            )}
+            <Users className="w-5.5 h-5.5 relative z-10" />
+            <span className="text-[9px] font-extrabold mt-0.5 relative z-10 uppercase tracking-wider">Colaboradores</span>
           </button>
+
           <button
             onClick={() => setActiveTab('gerente-mais')}
-            className={`flex flex-col items-center justify-center flex-1 py-1 rounded-xl transition-colors cursor-pointer ${activeTab === 'gerente-mais' ? 'text-indigo-400' : 'text-slate-400'}`}
+            className={`flex flex-col items-center justify-center flex-1 py-2 rounded-xl transition-all relative z-10 cursor-pointer ${activeTab === 'gerente-mais' ? 'text-indigo-600' : 'text-slate-400'}`}
           >
-            <Shield className="w-5 h-5" />
-            <span className="text-[9px] font-bold mt-0.5">Gerente</span>
+            {activeTab === 'gerente-mais' && (
+              <motion.div
+                layoutId="activeMobileTabPill"
+                className="absolute inset-x-1.5 inset-y-1 bg-indigo-50/50 rounded-xl border border-indigo-100/30 z-0"
+                transition={{ type: "spring", stiffness: 350, damping: 28 }}
+              />
+            )}
+            <Shield className="w-5.5 h-5.5 relative z-10 text-indigo-600" />
+            <span className="text-[9px] font-black mt-0.5 relative z-10 uppercase tracking-wider text-indigo-600">Gerente</span>
           </button>
+          
         </nav>
       </div>
 

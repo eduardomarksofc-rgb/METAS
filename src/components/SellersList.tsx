@@ -462,7 +462,7 @@ export default function SellersList({
               <div className="w-full">
                 {/* Header section of individual card */}
                 <div 
-                  className="flex justify-between items-start select-none"
+                  className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 select-none w-full"
                   onClick={(e) => {
                     if (isExpanded) {
                       e.stopPropagation();
@@ -471,7 +471,7 @@ export default function SellersList({
                   }}
                 >
                   <div 
-                    className="flex items-center gap-3"
+                    className="flex items-center gap-3 min-w-0 w-full sm:w-auto"
                     onClick={(e) => {
                       if (isExpanded) {
                         e.stopPropagation();
@@ -481,7 +481,7 @@ export default function SellersList({
                   >
                     {/* iOS double-ring animated glow avatar */}
                     <div 
-                      className="relative p-0.5 rounded-full flex items-center justify-center transition-transform hover:scale-105"
+                      className="relative p-0.5 rounded-full flex items-center justify-center transition-transform hover:scale-105 shrink-0"
                       style={{ border: `2px solid ${item.cor}30` }}
                     >
                       <div
@@ -502,24 +502,24 @@ export default function SellersList({
                       </div>
                     </div>
 
-                    <div className="space-y-0.5">
+                    <div className="space-y-0.5 min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <h3 className="text-sm font-black text-slate-800 tracking-tight hover:text-indigo-600 transition-colors">
+                        <h3 className="text-sm font-black text-slate-800 tracking-tight hover:text-indigo-600 transition-colors truncate">
                           {item.nome}
                         </h3>
                       </div>
-                      <div className="flex items-center gap-1.2 text-[10px] text-slate-400 font-extrabold tracking-wide uppercase">
-                        <Briefcase className="w-3 h-3 text-slate-300" />
-                        <span>{item.cargo}</span>
-                        <span className="text-slate-200">•</span>
-                        <span className="flex items-center gap-0.5 font-bold">
+                      <div className="flex items-center gap-1 text-[10px] text-slate-400 font-extrabold tracking-wide uppercase flex-wrap">
+                        <Briefcase className="w-3 h-3 text-slate-300 shrink-0" />
+                        <span className="truncate max-w-[120px] sm:max-w-none">{item.cargo}</span>
+                        <span className="text-slate-200 shrink-0">•</span>
+                        <span className="flex items-center gap-0.5 font-bold shrink-0">
                           {item.canal === 'Online' ? (
-                            <span className="text-cyan-600 flex items-center gap-0.5 bg-cyan-50 px-1.5 py-0.5 rounded-md border border-cyan-100/50">
+                            <span className="text-cyan-600 flex items-center gap-0.5 bg-cyan-50 px-1.5 py-0.5 rounded-md border border-cyan-100/50 text-[8px] sm:text-[9px]">
                               <Smartphone className="w-2.5 h-2.5" /> ONLINE
                             </span>
                           ) : (
-                            <span className="text-blue-600 flex items-center gap-0.5 bg-blue-50 px-1.5 py-0.5 rounded-md border border-blue-100/50">
-                              <Building2 className="w-2.5 h-2.5" /> FÍSICO
+                            <span className="text-blue-600 flex items-center gap-0.5 bg-blue-50 px-1.5 py-0.5 rounded-md border border-blue-100/50 text-[8px] sm:text-[9px]">
+                              <Building2 className="w-2.5 h-2.5" /> LOJA
                             </span>
                           )}
                         </span>
@@ -528,7 +528,7 @@ export default function SellersList({
                   </div>
 
                   {/* Actions Area */}
-                  <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center justify-between sm:justify-end gap-1 w-full sm:w-auto pt-2 sm:pt-0 border-t border-slate-50 sm:border-t-0 shrink-0" onClick={(e) => e.stopPropagation()}>
                     <div className="flex items-center gap-0.5">
                       <motion.button
                         whileHover={{ scale: 1.1, backgroundColor: '#f1f5f9' }}
@@ -600,19 +600,19 @@ export default function SellersList({
 
                 {/* Collapsed simple view */}
                 {!isExpanded && (
-                  <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10.5px] font-medium text-slate-500">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-extrabold text-slate-400">FATURAMENTO:</span>
-                      <span className="font-black text-indigo-600">{formatCurrency(item.realizadoVal)}</span>
+                  <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex flex-col xs:flex-row items-start xs:items-center justify-between gap-2 text-[10.5px] font-medium text-slate-500 w-full">
+                    <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                      <span className="font-extrabold text-slate-400 text-[9px] xs:text-[10px]">FATURAMENTO:</span>
+                      <span className="font-black text-indigo-600 text-[10px] xs:text-xs">{formatCurrency(item.realizadoVal)}</span>
                       <span className="text-slate-300">/</span>
-                      <span className="font-bold text-slate-500">{formatCurrency(item.metaVal)}</span>
+                      <span className="font-bold text-slate-500 text-[10px] xs:text-xs">{formatCurrency(item.metaVal)}</span>
                     </div>
                     
-                    <div className="flex items-center gap-1.5">
-                      <span className={`text-[8.5px] font-extrabold px-1.5 py-0.5 rounded-md border ${balance.color} scale-95`}>
+                    <div className="flex items-center gap-1.5 shrink-0 w-full xs:w-auto justify-between xs:justify-end">
+                      <span className={`text-[8px] xs:text-[8.5px] font-black px-1.5 py-0.5 rounded-md border ${balance.color} truncate max-w-[120px] xs:max-w-none`}>
                         {balance.type === 'balanced' ? 'Ideal 50/50' : balance.type === 'high-avista' ? 'Mais À Vista' : 'Mais Crediário'}
                       </span>
-                      <span style={{ color: item.cor }} className="font-black flex items-center gap-0.5 text-xs bg-slate-50 px-2 py-0.5 rounded-lg border border-slate-100/50">
+                      <span style={{ color: item.cor }} className="font-black flex items-center gap-0.5 text-xs bg-slate-50 px-2 py-0.5 rounded-lg border border-slate-100/50 shrink-0">
                         {item.pct.toFixed(0)}%
                       </span>
                     </div>

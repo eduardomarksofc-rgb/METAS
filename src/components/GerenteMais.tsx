@@ -154,15 +154,15 @@ export default function GerenteMais({
 
   // Final values after applying overrides if they exist
   const finalValues = useMemo(() => {
-    const vendas = currentMetaGeral.vendasRealizadoOverride !== undefined 
+    const vendas = (currentMetaGeral.vendasRealizadoOverride !== undefined && currentMetaGeral.vendasRealizadoOverride !== null) 
       ? currentMetaGeral.vendasRealizadoOverride 
       : calculatedRealized.vendas;
 
-    const duplicatas = currentMetaGeral.duplicatasRealizadoOverride !== undefined 
+    const duplicatas = (currentMetaGeral.duplicatasRealizadoOverride !== undefined && currentMetaGeral.duplicatasRealizadoOverride !== null) 
       ? currentMetaGeral.duplicatasRealizadoOverride 
       : calculatedRealized.duplicatas;
 
-    const recebimentos = currentMetaGeral.recebimentosRealizadoOverride !== undefined 
+    const recebimentos = (currentMetaGeral.recebimentosRealizadoOverride !== undefined && currentMetaGeral.recebimentosRealizadoOverride !== null) 
       ? currentMetaGeral.recebimentosRealizadoOverride 
       : calculatedRealized.recebimentos;
 
@@ -287,11 +287,11 @@ export default function GerenteMais({
 
   // Enter edit mode & prefill values
   const handleStartEdit = () => {
-    setEditVendasMeta(currentMetaGeral.vendasMeta.toString());
-    setEditDuplicatasMeta(currentMetaGeral.duplicatasMeta.toString());
-    setEditRecebimentosMeta(currentMetaGeral.recebimentosMeta.toString());
+    setEditVendasMeta(currentMetaGeral.vendasMeta?.toString() || '0');
+    setEditDuplicatasMeta(currentMetaGeral.duplicatasMeta?.toString() || '0');
+    setEditRecebimentosMeta(currentMetaGeral.recebimentosMeta?.toString() || '0');
 
-    if (currentMetaGeral.vendasRealizadoOverride !== undefined) {
+    if (currentMetaGeral.vendasRealizadoOverride !== undefined && currentMetaGeral.vendasRealizadoOverride !== null) {
       setUseVendasOverride(true);
       setEditVendasOverride(currentMetaGeral.vendasRealizadoOverride.toString());
     } else {
@@ -299,7 +299,7 @@ export default function GerenteMais({
       setEditVendasOverride('');
     }
 
-    if (currentMetaGeral.duplicatasRealizadoOverride !== undefined) {
+    if (currentMetaGeral.duplicatasRealizadoOverride !== undefined && currentMetaGeral.duplicatasRealizadoOverride !== null) {
       setUseDuplicatasOverride(true);
       setEditDuplicatasOverride(currentMetaGeral.duplicatasRealizadoOverride.toString());
     } else {
@@ -307,7 +307,7 @@ export default function GerenteMais({
       setEditDuplicatasOverride('');
     }
 
-    if (currentMetaGeral.recebimentosRealizadoOverride !== undefined) {
+    if (currentMetaGeral.recebimentosRealizadoOverride !== undefined && currentMetaGeral.recebimentosRealizadoOverride !== null) {
       setUseRecebimentosOverride(true);
       setEditRecebimentosOverride(currentMetaGeral.recebimentosRealizadoOverride.toString());
     } else {
@@ -696,7 +696,7 @@ export default function GerenteMais({
           </div>
 
           <div className="pt-4 border-t border-slate-100 text-[10px] text-slate-500 flex items-center gap-1.5">
-            {currentMetaGeral.vendasRealizadoOverride !== undefined ? (
+            {(currentMetaGeral.vendasRealizadoOverride !== undefined && currentMetaGeral.vendasRealizadoOverride !== null) ? (
               <>
                 <Lock className="w-3.5 h-3.5 text-amber-500" />
                 <span className="font-bold text-amber-600">Faturamento lançado manualmente</span>
@@ -767,7 +767,7 @@ export default function GerenteMais({
           </div>
 
           <div className="pt-4 border-t border-slate-100 text-[10px] text-slate-500 flex items-center gap-1.5">
-            {currentMetaGeral.duplicatasRealizadoOverride !== undefined ? (
+            {(currentMetaGeral.duplicatasRealizadoOverride !== undefined && currentMetaGeral.duplicatasRealizadoOverride !== null) ? (
               <>
                 <Lock className="w-3.5 h-3.5 text-amber-500" />
                 <span className="font-bold text-amber-600">Lançado manualmente</span>
@@ -838,7 +838,7 @@ export default function GerenteMais({
           </div>
 
           <div className="pt-4 border-t border-slate-100 text-[10px] text-slate-500 flex items-center gap-1.5">
-            {currentMetaGeral.recebimentosRealizadoOverride !== undefined ? (
+            {(currentMetaGeral.recebimentosRealizadoOverride !== undefined && currentMetaGeral.recebimentosRealizadoOverride !== null) ? (
               <>
                 <Lock className="w-3.5 h-3.5 text-amber-500" />
                 <span className="font-bold text-amber-600">Lançado manualmente</span>
