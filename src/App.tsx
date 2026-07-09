@@ -46,6 +46,11 @@ export default function App() {
   const [mesSelecionado, setMesSelecionado] = useState<string>('2026-07');
   const [isDataLoaded, setIsDataLoaded] = useState(false);
 
+  // --- AUTO SCROLL TO TOP ON TAB SWITCH (APP BEHAVIOR) ---
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [activeTab]);
+
   // --- REAL-TIME FIRESTORE SYNC ---
   useEffect(() => {
     let unsubVendedores = () => {};

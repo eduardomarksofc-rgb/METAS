@@ -392,7 +392,7 @@ export default function DashboardOverview({
       </div>
 
       {/* Modern High Contrast Key Performance Indicators */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         
         {/* KPI 1: Faturamento com Gráfico de Crediário vs À Vista */}
         <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-[0_8px_30px_rgba(0,0,0,0.01)] hover:shadow-[0_12px_40px_rgba(0,0,0,0.025)] transition-all duration-300 group flex flex-col justify-between">
@@ -493,6 +493,39 @@ export default function DashboardOverview({
               </div>
             </div>
           )}
+        </div>
+
+        {/* KPI 2: Recebimentos & Comissão do Gerente */}
+        <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-[0_8px_30px_rgba(0,0,0,0.01)] hover:shadow-[0_12px_40px_rgba(0,0,0,0.025)] transition-all duration-300 group flex flex-col justify-between">
+          <div className="flex justify-between items-start">
+            <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Recebimentos & Comissão</span>
+            <span className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 transition-transform group-hover:scale-105">
+              <Coins className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="mt-4 space-y-3">
+            <div className="space-y-0.5">
+              <span className="text-[10px] text-slate-400 font-bold block uppercase tracking-wide">Total Recebido</span>
+              <h4 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight font-mono">
+                {formatCurrency(stats.totalRecebido)}
+              </h4>
+            </div>
+            
+            <div className="pt-2 border-t border-dashed border-slate-100 space-y-1">
+              <div className="flex justify-between items-center">
+                <span className="text-[10px] text-slate-500 font-extrabold uppercase tracking-wider">Minha Comissão (0.34%)</span>
+                <span className="text-[9px] bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-md font-black">
+                  +0.34%
+                </span>
+              </div>
+              <h5 className="text-lg font-black text-emerald-600 tracking-tight font-mono">
+                {formatCurrency(stats.totalRecebido * 0.0034)}
+              </h5>
+              <p className="text-[8px] text-slate-400 font-medium leading-tight">
+                Simulação de comissão baseada em faturamentos recebidos e baixados.
+              </p>
+            </div>
+          </div>
         </div>
 
         {/* KPI 4: Meta Progresso */}
