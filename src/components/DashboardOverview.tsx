@@ -322,6 +322,23 @@ export default function DashboardOverview({
   return (
     <div className="space-y-6">
       
+      {/* Floating Action Button (FAB) for WhatsApp Report Share */}
+      <div className="fixed bottom-26 right-4 sm:bottom-28 sm:right-6 lg:bottom-8 lg:right-8 z-40">
+        <motion.a
+          href={getWhatsAppLink()}
+          target="_blank"
+          rel="noopener noreferrer"
+          whileHover={{ scale: 1.04, y: -2 }}
+          whileTap={{ scale: 0.96 }}
+          className="flex items-center gap-2 bg-emerald-500/90 hover:bg-emerald-600 text-white pl-3.5 pr-4 py-2.5 rounded-2xl shadow-[0_12px_30px_rgba(16,185,129,0.3)] backdrop-blur-md border border-emerald-400/25 transition-all duration-200 font-extrabold text-xs tracking-tight uppercase cursor-pointer"
+        >
+          <div className="w-5 h-5 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
+            <MessageSquare className="w-3.5 h-3.5 text-white fill-white/10" />
+          </div>
+          <span className="font-display">Enviar Relatório</span>
+        </motion.a>
+      </div>
+      
       {/* iOS 26 Inspired Glassmorphic Header */}
       <div id="ios-header-card" className="bg-white/80 backdrop-blur-2xl p-6 rounded-[32px] border border-slate-100 shadow-[0_12px_40px_rgba(0,0,0,0.015)] flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 relative overflow-hidden">
         <div className="space-y-2">

@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <!-- Background Gradient -->
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#1e293b" />
+    </linearGradient>
+
+    <!-- Brand Gradients -->
+    <linearGradient id="brand-grad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4f46e5" /> <!-- Indigo 600 -->
+      <stop offset="50%" stop-color="#6366f1" /> <!-- Indigo 500 -->
+      <stop offset="100%" stop-color="#06b6d4" /> <!-- Cyan 500 -->
+    </linearGradient>
+
+    <linearGradient id="glow-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.8" />
+      <stop offset="100%" stop-color="#4f46e5" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Glossy Overlay Gradient -->
+    <linearGradient id="gloss" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.15" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Drop Shadow Filter for Depth -->
+    <filter id="drop-shadow" x="-10%" y="-10%" width="125%" height="125%">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#4f46e5" flood-opacity="0.25" />
+    </filter>
+    
+    <filter id="arrow-glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <!-- Icon Container with Rounded Corners (Apple Style) -->
+  <rect width="480" height="480" x="16" y="16" rx="108" fill="url(#bg-grad)" stroke="#334155" stroke-width="3" />
+
+  <!-- Outer Glass Ambient Glow -->
+  <circle cx="256" cy="256" r="180" fill="url(#glow-grad)" opacity="0.15" filter="url(#arrow-glow)" />
+
+  <!-- Concentric Target Rings (Meta / Goals) -->
+  <!-- Outer Ring -->
+  <circle cx="256" cy="256" r="140" fill="none" stroke="#475569" stroke-width="4" stroke-dasharray="12 12" />
+  <circle cx="256" cy="256" r="140" fill="none" stroke="url(#brand-grad)" stroke-width="6" stroke-dasharray="120 40" opacity="0.6" transform="rotate(-45 256 256)" />
+
+  <!-- Middle Ring -->
+  <circle cx="256" cy="256" r="95" fill="none" stroke="#334155" stroke-width="3" />
+  <circle cx="256" cy="256" r="95" fill="none" stroke="url(#brand-grad)" stroke-width="6" stroke-dasharray="80 30" transform="rotate(30 256 256)" />
+
+  <!-- Inner Center Target Point -->
+  <circle cx="256" cy="256" r="15" fill="#06b6d4" filter="url(#arrow-glow)" />
+  <circle cx="256" cy="256" r="5" fill="#ffffff" />
+
+  <!-- Glowing Sales Upward Arrow (Growth / Realization) -->
+  <g filter="url(#drop-shadow)">
+    <!-- Main Arrow Path -->
+    <path d="M 170,342 L 310,202 M 310,202 L 234,194 M 310,202 L 318,278" 
+          fill="none" 
+          stroke="url(#brand-grad)" 
+          stroke-width="26" 
+          stroke-linecap="round" 
+          stroke-linejoin="round" />
+    
+    <!-- Arrow Accent Cap for high-tech look -->
+    <path d="M 310,202 L 302,236 L 278,212 Z" fill="#ffffff" />
+  </g>
+
+  <!-- Abstract Sales Chart Bar Accent in background -->
+  <rect x="146" y="296" width="16" height="30" rx="8" fill="#4f46e5" opacity="0.4" />
+  <rect x="186" y="276" width="16" height="50" rx="8" fill="#4f46e5" opacity="0.6" />
+  <rect x="226" y="246" width="16" height="80" rx="8" fill="#06b6d4" opacity="0.5" />
+
+  <!-- Corner Glossy Reflection for Premium Glass Look -->
+  <path d="M 16,124 C 16,64.3 64.3,16 124,16 L 388,16 C 447.7,16 496,64.3 496,124 C 496,124 380,180 256,180 C 132,180 16,124 16,124 Z" 
+        fill="url(#gloss)" />
+</svg>

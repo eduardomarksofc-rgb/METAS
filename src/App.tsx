@@ -169,6 +169,52 @@ export default function App() {
     };
   }, []);
 
+  // --- AUTOMATIC CLEANUP FOR OLD MONTHS (MAY & JUNE) ---
+  useEffect(() => {
+    if (!isDataLoaded) return;
+    
+    const cleanupOldMonths = async () => {
+      const batch = writeBatch(db);
+      let needsCommit = false;
+      
+      // Delete metas for May/June
+      metas.forEach(m => {
+        if (m.mes === '2026-05' || m.mes === '2026-06') {
+          batch.delete(doc(db, 'metas', m.id));
+          needsCommit = true;
+        }
+      });
+      
+      // Delete recebimentos for May/June
+      recebimentos.forEach(r => {
+        if (r.data.startsWith('2026-05') || r.data.startsWith('2026-06')) {
+          batch.delete(doc(db, 'recebimentos', r.id));
+          needsCommit = true;
+        }
+      });
+      
+      // Delete metasGerais for May/June
+      metasGerais.forEach(mg => {
+        if (mg.mes === '2026-05' || mg.mes === '2026-06') {
+          batch.delete(doc(db, 'metasGerais', mg.id));
+          needsCommit = true;
+        }
+      });
+      
+      if (needsCommit) {
+        console.log("Cleaning up old months (2026-05 and 2026-06) from database...");
+        try {
+          await batch.commit();
+          console.log("Cleanup complete!");
+        } catch (err) {
+          console.error("Error running cleanup batch:", err);
+        }
+      }
+    };
+    
+    cleanupOldMonths();
+  }, [isDataLoaded, metas, recebimentos, metasGerais]);
+
   // --- TRANSACTIONAL HANDLERS ---
 
   // Sellers
