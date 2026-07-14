@@ -110,3 +110,28 @@ export function getWorkingDaysRemaining(workingDays: string[], monthString: stri
   }
 }
 
+export function parseBrazilianCurrency(val: string): number {
+  if (!val) return 0;
+  let clean = val.replace(/[^\d.,-]/g, '');
+  if (clean.includes(',') && clean.includes('.')) {
+    // Has both (e.g. 1.500,25) -> remove dot, replace comma with dot
+    clean = clean.replace(/\./g, '').replace(',', '.');
+  } else if (clean.includes(',')) {
+    // Only comma (e.g. 1500,25) -> replace with dot
+    clean = clean.replace(',', '.');
+  } else if (clean.includes('.')) {
+    // Only dot (e.g. 1.500) -> check if it's a thousand separator or decimal
+    const parts = clean.split('.');
+    const lastPart = parts[parts.length - 1];
+    if (lastPart.length === 3) {
+      // Thousand separator, e.g. "1.500" -> "1500"
+      clean = clean.replace(/\./g, '');
+    } else if (parts.length > 2) {
+      // Multiple dots, e.g. "1.500.000" -> "1500000"
+      clean = clean.replace(/\./g, '');
+    }
+  }
+  return parseFloat(clean) || 0;
+}
+
+

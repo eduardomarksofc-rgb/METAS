@@ -78,18 +78,39 @@ export default function DashboardOverview({
 
   // Core Calculations for Selected Month
   const stats = useMemo(() => {
-    const filteredRecebimentos = recebimentos.filter(r => r.data.startsWith(mesSelecionado));
-    const filteredMetas = metas.filter(m => m.mes === mesSelecionado);
+    const activeSellerIds = new Set(vendedores.map(v => v.id));
 
-    const totalVendas = filteredMetas.reduce((sum, m) => sum + m.valorRealizado, 0);
-    const totalRecebido = filteredRecebimentos.reduce((sum, r) => sum + r.valor, 0);
+    const filteredRecebimentos = recebimentos.filter(r => 
+      r.data.startsWith(mesSelecionado) && activeSellerIds.has(r.vendedorId)
+    );
+    const filteredMetas = metas.filter(m => 
+      m.mes === mesSelecionado && activeSellerIds.has(m.vendedorId)
+    );
+
+    // Retrieve active store general meta from gerente config
+    const metaGeralObj = metasGerais.find(mg => mg.mes === mesSelecionado);
+
+    // 1. Vendas with general config override support
+    const baseVendas = filteredMetas.reduce((sum, m) => sum + m.valorRealizado, 0);
+    const totalVendas = (metaGeralObj?.vendasRealizadoOverride !== undefined && metaGeralObj?.vendasRealizadoOverride !== null)
+      ? metaGeralObj.vendasRealizadoOverride
+      : baseVendas;
+
+    // 2. Recebidos: salespeople individual received receipts + Caixa and Cartão manager inputs
+    const baseRecebido = filteredRecebimentos.reduce((sum, r) => sum + r.valor, 0);
+    const entradasCaixa = metaGeralObj?.entradasCaixaRealizado || 0;
+    const recebimentosCartao = metaGeralObj?.recebimentosCartaoRealizado || 0;
+    const totalRecebidoCalculado = baseRecebido + entradasCaixa + recebimentosCartao;
+
+    const totalRecebido = (metaGeralObj?.recebimentosRealizadoOverride !== undefined && metaGeralObj?.recebimentosRealizadoOverride !== null)
+      ? metaGeralObj.recebimentosRealizadoOverride
+      : totalRecebidoCalculado;
+
     const totalPendente = Math.max(0, totalVendas - totalRecebido);
     
     const totalMeta = filteredMetas.reduce((sum, m) => sum + m.valorMeta, 0);
     const percentMeta = totalMeta > 0 ? (totalVendas / totalMeta) * 100 : 0;
 
-    // Retrieve active store general meta from gerente config
-    const metaGeralObj = metasGerais.find(mg => mg.mes === mesSelecionado);
     const storeGoal = metaGeralObj?.vendasMeta || totalMeta || 100000;
     const storeProgressPct = storeGoal > 0 ? (totalVendas / storeGoal) * 100 : 0;
 
@@ -98,11 +119,18 @@ export default function DashboardOverview({
 
     // Cash and Crediario totals from individual metas/achievements
     const totalAVista = filteredMetas.reduce((sum, m) => sum + (m.valorAVista || 0), 0);
-    const totalCrediario = filteredMetas.reduce((sum, m) => sum + (m.valorCrediario || 0), 0);
+    
+    // Duplicatas (crediario) with general config override support
+    const baseCrediario = filteredMetas.reduce((sum, m) => sum + (m.valorCrediario || 0), 0);
+    const totalCrediario = (metaGeralObj?.duplicatasRealizadoOverride !== undefined && metaGeralObj?.duplicatasRealizadoOverride !== null)
+      ? metaGeralObj.duplicatasRealizadoOverride
+      : baseCrediario;
+
     const totalVistaCrediarioCombined = totalAVista + totalCrediario;
 
     const pctAVista = totalVistaCrediarioCombined > 0 ? (totalAVista / totalVistaCrediarioCombined) * 100 : 0;
-    const pctCrediario = totalVistaCrediarioCombined > 0 ? (totalCrediario / totalVistaCrediarioCombined) * 100 : 0;
+    const pctCrediario = totalVistaCrediarioCombined > 0 ? (totalCrediario / totalVistaCrediarioCombined) * 150 : 0; // wait, let's keep the formula correct pctCrediario = (totalCrediario / combined) * 100
+    const calculatedPctCrediario = totalVistaCrediarioCombined > 0 ? (totalCrediario / totalVistaCrediarioCombined) * 100 : 0;
     const alertaVistaMaior = totalAVista > totalCrediario && totalVistaCrediarioCombined > 0;
 
     return {
@@ -118,10 +146,10 @@ export default function DashboardOverview({
       totalAVista,
       totalCrediario,
       pctAVista,
-      pctCrediario,
+      pctCrediario: calculatedPctCrediario,
       alertaVistaMaior
     };
-  }, [recebimentos, metas, metasGerais, mesSelecionado]);
+  }, [recebimentos, metas, metasGerais, mesSelecionado, vendedores]);
 
   // Working day calculations
   const workingDaysAnalysis = useMemo(() => {
@@ -340,7 +368,7 @@ export default function DashboardOverview({
       </div>
       
       {/* iOS 26 Inspired Glassmorphic Header */}
-      <div id="ios-header-card" className="bg-white/80 backdrop-blur-2xl p-6 rounded-[32px] border border-slate-100 shadow-[0_12px_40px_rgba(0,0,0,0.015)] flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 relative overflow-hidden">
+      <div id="ios-header-card" className="bg-white p-6 rounded-[32px] border border-slate-200 shadow-sm flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 relative overflow-hidden">
         <div className="space-y-2">
           <h2 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
             Metas de Performance
@@ -395,7 +423,7 @@ export default function DashboardOverview({
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         
         {/* KPI 1: Faturamento com Gráfico de Crediário vs À Vista */}
-        <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-[0_8px_30px_rgba(0,0,0,0.01)] hover:shadow-[0_12px_40px_rgba(0,0,0,0.025)] transition-all duration-300 group flex flex-col justify-between">
+        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-all duration-300 group flex flex-col justify-between">
           <div className="space-y-4">
             <div className="flex justify-between items-center">
               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Desempenho de Vendas</span>
@@ -496,7 +524,7 @@ export default function DashboardOverview({
         </div>
 
         {/* KPI 2: Recebimentos & Comissão do Gerente */}
-        <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-[0_8px_30px_rgba(0,0,0,0.01)] hover:shadow-[0_12px_40px_rgba(0,0,0,0.025)] transition-all duration-300 group flex flex-col justify-between">
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition-all duration-300 group flex flex-col justify-between">
           <div className="flex justify-between items-start">
             <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Recebimentos & Comissão</span>
             <span className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 transition-transform group-hover:scale-105">
@@ -529,7 +557,7 @@ export default function DashboardOverview({
         </div>
 
         {/* KPI 4: Meta Progresso */}
-        <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-[0_8px_30px_rgba(0,0,0,0.01)] hover:shadow-[0_12px_40px_rgba(0,0,0,0.025)] transition-all duration-300 group flex flex-col justify-between">
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition-all duration-300 group flex flex-col justify-between">
           <div className="flex justify-between items-start">
             <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Meta dos Vendedores</span>
             <span className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600 transition-transform group-hover:scale-105">
@@ -552,7 +580,7 @@ export default function DashboardOverview({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
         {/* Team Leaderboard Card */}
-        <div className="lg:col-span-2 bg-white rounded-[32px] border border-slate-100 p-6 shadow-[0_12px_40px_rgba(0,0,0,0.015)] flex flex-col justify-between space-y-6">
+        <div className="lg:col-span-2 bg-white rounded-[32px] border border-slate-200 p-6 shadow-sm flex flex-col justify-between space-y-6">
           <div className="space-y-5">
             <div className="flex justify-between items-center">
               <div>
@@ -705,7 +733,7 @@ export default function DashboardOverview({
         <div className="flex flex-col gap-6">
 
           {/* Dynamic circular-ring style Goal Achievement Gauge */}
-          <div id="general-achievement-meter" className="bg-white rounded-[32px] border border-slate-100 p-6 shadow-[0_12px_40px_rgba(0,0,0,0.015)] flex flex-col justify-between">
+          <div id="general-achievement-meter" className="bg-white rounded-[32px] border border-slate-200 p-6 shadow-sm flex flex-col justify-between">
             <div className="space-y-5">
               <div className="flex justify-between items-center">
                 <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Progresso da Empresa</span>

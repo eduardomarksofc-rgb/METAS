@@ -15,7 +15,8 @@ import {
   DollarSign, 
   RotateCcw,
   Target,
-  Shield
+  Shield,
+  Download
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -45,6 +46,33 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [mesSelecionado, setMesSelecionado] = useState<string>('2026-07');
   const [isDataLoaded, setIsDataLoaded] = useState(false);
+
+  // --- PWA INSTALL STATE & HANDLING ---
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [showInstallBtn, setShowInstallBtn] = useState(false);
+
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+      setShowInstallBtn(true);
+    };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    };
+  }, []);
+
+  const handleInstallClick = async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    console.log(`User response to install: ${outcome}`);
+    setDeferredPrompt(null);
+    setShowInstallBtn(false);
+  };
 
   // --- AUTO SCROLL TO TOP ON TAB SWITCH (APP BEHAVIOR) ---
   useEffect(() => {
@@ -174,25 +202,32 @@ export default function App() {
     };
   }, []);
 
-  // --- AUTOMATIC CLEANUP FOR OLD MONTHS (MAY & JUNE) ---
+  // --- AUTOMATIC CLEANUP FOR OLD MONTHS (MAY & JUNE) & ORPHANED SELLER RECORDS ---
   useEffect(() => {
     if (!isDataLoaded) return;
     
-    const cleanupOldMonths = async () => {
+    const cleanupDatabase = async () => {
       const batch = writeBatch(db);
       let needsCommit = false;
+      const sellerIds = new Set(vendedores.map(v => v.id));
       
-      // Delete metas for May/June
+      // Delete metas for May/June or orphaned sellers
       metas.forEach(m => {
         if (m.mes === '2026-05' || m.mes === '2026-06') {
+          batch.delete(doc(db, 'metas', m.id));
+          needsCommit = true;
+        } else if (!sellerIds.has(m.vendedorId)) {
           batch.delete(doc(db, 'metas', m.id));
           needsCommit = true;
         }
       });
       
-      // Delete recebimentos for May/June
+      // Delete recebimentos for May/June or orphaned sellers
       recebimentos.forEach(r => {
         if (r.data.startsWith('2026-05') || r.data.startsWith('2026-06')) {
+          batch.delete(doc(db, 'recebimentos', r.id));
+          needsCommit = true;
+        } else if (!sellerIds.has(r.vendedorId)) {
           batch.delete(doc(db, 'recebimentos', r.id));
           needsCommit = true;
         }
@@ -207,7 +242,7 @@ export default function App() {
       });
       
       if (needsCommit) {
-        console.log("Cleaning up old months (2026-05 and 2026-06) from database...");
+        console.log("Cleaning up database (old months / orphaned seller records)...");
         try {
           await batch.commit();
           console.log("Cleanup complete!");
@@ -217,8 +252,8 @@ export default function App() {
       }
     };
     
-    cleanupOldMonths();
-  }, [isDataLoaded, metas, recebimentos, metasGerais]);
+    cleanupDatabase();
+  }, [isDataLoaded, metas, recebimentos, metasGerais, vendedores]);
 
   // --- TRANSACTIONAL HANDLERS ---
 
@@ -247,6 +282,18 @@ export default function App() {
       const batch = writeBatch(db);
       idsToDelete.forEach(id => {
         batch.delete(doc(db, 'vendedores', id));
+
+        // Delete associated metas
+        const sellerMetas = metas.filter(m => m.vendedorId === id);
+        sellerMetas.forEach(m => {
+          batch.delete(doc(db, 'metas', m.id));
+        });
+
+        // Delete associated recebimentos
+        const sellerRecebimentos = recebimentos.filter(r => r.vendedorId === id);
+        sellerRecebimentos.forEach(r => {
+          batch.delete(doc(db, 'recebimentos', r.id));
+        });
       });
       await batch.commit();
     } catch (err) {
@@ -494,22 +541,34 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50/60 text-slate-800 font-sans flex flex-col justify-between pb-28 md:pb-6 relative selection:bg-indigo-100 selection:text-indigo-900">
+    <div className="min-h-screen bg-slate-100/95 text-slate-800 font-sans flex flex-col justify-between pb-28 md:pb-6 relative selection:bg-indigo-100 selection:text-indigo-900">
       {/* Apple style ambient background gradient glow */}
       <div className="fixed top-0 left-1/4 w-[50vw] h-[40vh] rounded-full bg-indigo-500/[0.02] blur-[150px] pointer-events-none z-0" />
       <div className="fixed bottom-0 right-1/4 w-[50vw] h-[40vh] rounded-full bg-cyan-500/[0.02] blur-[150px] pointer-events-none z-0" />
       
       {/* Top Navigation Shell (Desktop) */}
-      <header className="hidden lg:block bg-white/70 backdrop-blur-xl border-b border-slate-100 shadow-3xs sticky top-0 z-40">
+      <header className="hidden lg:block bg-white/80 backdrop-blur-xl border-b border-slate-200/80 shadow-xs sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-indigo-600 flex items-center justify-center shadow-md shadow-indigo-600/15">
-              <Target className="w-4.5 h-4.5 text-white" />
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-indigo-600 flex items-center justify-center shadow-md shadow-indigo-600/15">
+                <Target className="w-4.5 h-4.5 text-white" />
+              </div>
+              <div>
+                <span className="text-sm font-black text-slate-900 tracking-tight block font-display leading-none">MetaVendas</span>
+                <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest mt-0.5 block">Gestão Comercial</span>
+              </div>
             </div>
-            <div>
-              <span className="text-sm font-black text-slate-900 tracking-tight block font-display leading-none">MetaVendas</span>
-              <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest mt-0.5 block">Gestão Comercial</span>
-            </div>
+
+            {showInstallBtn && (
+              <button
+                onClick={handleInstallClick}
+                className="hidden md:flex items-center gap-1.5 bg-indigo-50 border border-indigo-150 hover:bg-indigo-100/70 text-indigo-700 font-extrabold text-[11px] px-3 py-1.5 rounded-xl cursor-pointer shadow-2xs transition-all active:scale-95"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Instalar App</span>
+              </button>
+            )}
           </div>
 
           {/* Desktop Tab Buttons with Sliding Indicator */}
@@ -562,6 +621,43 @@ export default function App() {
 
       {/* Main Container Stage */}
       <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 z-10">
+        <AnimatePresence>
+          {showInstallBtn && (
+            <motion.div
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="mb-6 p-4 bg-gradient-to-r from-indigo-950 to-slate-900 text-white rounded-3xl shadow-lg border border-slate-800 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative overflow-hidden"
+            >
+              <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none" />
+              <div className="flex items-center gap-3 relative z-10">
+                <div className="p-2.5 rounded-xl bg-indigo-500/20 text-indigo-300 shrink-0">
+                  <Download className="w-5 h-5 animate-bounce" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-black uppercase tracking-wider text-indigo-300">Instalar MetaVendas</h4>
+                  <p className="text-xs text-slate-300 font-medium">Instale no seu celular ou computador para abrir em tela cheia e acompanhar tudo offline.</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 w-full sm:w-auto shrink-0 relative z-10 justify-end">
+                <button
+                  onClick={() => setShowInstallBtn(false)}
+                  className="px-3 py-2 text-xs font-extrabold text-slate-400 hover:text-white transition-colors cursor-pointer"
+                >
+                  Dispensar
+                </button>
+                <button
+                  onClick={handleInstallClick}
+                  className="w-full sm:w-auto px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs rounded-xl shadow-md hover:shadow-lg hover:shadow-indigo-500/25 transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer border border-transparent"
+                >
+                  <Download className="w-4 h-4 shrink-0" />
+                  <span>Instalar</span>
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
@@ -577,7 +673,7 @@ export default function App() {
 
       {/* Bottom Navigation for Mobile Devices (iOS 26 Floating Glass Bar) */}
       <div className="lg:hidden fixed bottom-6 inset-x-4 z-40 max-w-sm mx-auto">
-        <nav className="bg-white/80 backdrop-blur-xl border border-slate-200/50 rounded-2xl p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.06)] flex justify-between items-center relative overflow-hidden">
+        <nav className="bg-white/95 backdrop-blur-xl border border-slate-300 rounded-2xl p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.12)] flex justify-between items-center relative overflow-hidden">
           
           <button
             onClick={() => setActiveTab('dashboard')}

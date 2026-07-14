@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Vendedor, Meta } from '../types';
-import { formatCurrency, formatMonthFull } from '../utils';
+import { formatCurrency, formatMonthFull, parseBrazilianCurrency } from '../utils';
 import { 
   Users, 
   Plus, 
@@ -249,15 +249,28 @@ export default function SellersList({
     e.preventDefault();
     if (!showQuickAdd) return;
 
-    const addAV = parseFloat(valorAVistaLancamento.replace(/[^\d.,]/g, '').replace(',', '.')) || 0;
-    const addCr = parseFloat(valorCrediarioLancamento.replace(/[^\d.,]/g, '').replace(',', '.')) || 0;
+    const addAV = parseBrazilianCurrency(valorAVistaLancamento);
+    const addCr = parseBrazilianCurrency(valorCrediarioLancamento);
 
     if (addAV <= 0 && addCr <= 0) {
       setShowQuickAdd(null);
       return;
     }
 
-    const targetId = showQuickAdd.vendedorId;
+    // Determine target salesperson profile ID based on selected channel
+    let targetId = showQuickAdd.vendedorId;
+    const clickedVendedor = vendedores.find(v => v.id === targetId);
+    if (clickedVendedor && clickedVendedor.canal !== canalLancamento) {
+      // Look for profile with same name but selected channel
+      const targetVendedor = vendedores.find(
+        v => v.nome.trim().toLowerCase() === clickedVendedor.nome.trim().toLowerCase() && 
+             v.canal === canalLancamento
+      );
+      if (targetVendedor) {
+        targetId = targetVendedor.id;
+      }
+    }
+
     if (targetId) {
       const existingMetaObj = metas.find(m => m.vendedorId === targetId && m.mes === mesSelecionado);
       
@@ -404,7 +417,7 @@ export default function SellersList({
     <div className="space-y-6">
       
       {/* iOS Inspired Glass header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white/95 backdrop-blur-md p-5 rounded-2xl border border-slate-100/80 shadow-xs">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
         <div className="space-y-1">
           <h2 className="text-xl font-black text-slate-800 tracking-tight flex items-center gap-2">
             <Users className="w-5.5 h-5.5 text-indigo-600" />

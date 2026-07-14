@@ -130,27 +130,33 @@ export default function GerenteMais({
 
   // Realized values calculated from database
   const calculatedRealized = useMemo(() => {
+    const activeSellerIds = new Set(vendedores.map(v => v.id));
+
     // 1. Vendas: sum of all salesperson real sales
     const totalVendas = metas
-      .filter(m => m.mes === mesSelecionado)
+      .filter(m => m.mes === mesSelecionado && activeSellerIds.has(m.vendedorId))
       .reduce((sum, m) => sum + m.valorRealizado, 0);
 
     // 2. Duplicatas (installments / crediario): sum of all salesperson crediario sales
     const totalDuplicatas = metas
-      .filter(m => m.mes === mesSelecionado)
+      .filter(m => m.mes === mesSelecionado && activeSellerIds.has(m.vendedorId))
       .reduce((sum, m) => sum + m.valorCrediario, 0);
 
-    // 3. Recebimentos: sum of all payment receipts received in selected month
-    const totalRecebidos = recebimentos
-      .filter(r => r.data.startsWith(mesSelecionado))
+    // 3. Recebimentos: sum of salespeople receipts + Caixa and Cartão manager inputs
+    const baseRecebidos = recebimentos
+      .filter(r => r.data.startsWith(mesSelecionado) && activeSellerIds.has(r.vendedorId))
       .reduce((sum, r) => sum + r.valor, 0);
+
+    const entradasCaixa = currentMetaGeral.entradasCaixaRealizado || 0;
+    const recebimentosCartao = currentMetaGeral.recebimentosCartaoRealizado || 0;
+    const totalRecebidos = baseRecebidos + entradasCaixa + recebimentosCartao;
 
     return {
       vendas: totalVendas,
       duplicatas: totalDuplicatas,
       recebimentos: totalRecebidos
     };
-  }, [metas, recebimentos, mesSelecionado]);
+  }, [metas, recebimentos, mesSelecionado, vendedores, currentMetaGeral]);
 
   // Final values after applying overrides if they exist
   const finalValues = useMemo(() => {
@@ -474,151 +480,11 @@ export default function GerenteMais({
         </div>
       </div>
 
-      {/* Corporate Health and Gauge */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* Progress Gauge & Stats */}
-        <div className="bg-white rounded-3xl border border-slate-100 p-6 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-black text-slate-500 uppercase tracking-wider">Desempenho Geral</h3>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-600">Pontuação Corporativa</span>
-            </div>
-            
-            <div className="flex flex-col items-center justify-center py-6">
-              {/* Radial Score Indicator */}
-              <div className="relative w-36 h-36 flex items-center justify-center">
-                <svg className="w-full h-full transform -rotate-90">
-                  <circle
-                    cx="72"
-                    cy="72"
-                    r="64"
-                    stroke="#f1f5f9"
-                    strokeWidth="10"
-                    fill="transparent"
-                  />
-                  <motion.circle
-                    cx="72"
-                    cy="72"
-                    r="64"
-                    stroke={healthScore >= 100 ? '#10b981' : healthScore >= 75 ? '#6366f1' : '#f59e0b'}
-                    strokeWidth="12"
-                    fill="transparent"
-                    strokeDasharray={402}
-                    initial={{ strokeDashoffset: 402 }}
-                    animate={{ strokeDashoffset: 402 - (402 * Math.min(healthScore, 100)) / 100 }}
-                    transition={{ duration: 0.8, ease: 'easeOut' }}
-                    strokeLinecap="round"
-                  />
-                </svg>
-                <div className="absolute text-center">
-                  <span className="text-3xl font-black text-slate-900 block tracking-tight">
-                    {healthScore}%
-                  </span>
-                  <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-widest block">
-                    Atingimento
-                  </span>
-                </div>
-              </div>
-
-              {/* Status Badge */}
-              <div className="mt-5 text-center">
-                <span className={`inline-flex items-center gap-1 text-xs font-black px-3 py-1 rounded-full ${
-                  healthScore >= 100 
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' 
-                    : healthScore >= 75 
-                      ? 'bg-indigo-50 text-indigo-700 border border-indigo-100' 
-                      : 'bg-amber-50 text-amber-700 border border-amber-100'
-                }`}>
-                  {healthScore >= 100 
-                    ? 'Meta Geral Batida!' 
-                    : healthScore >= 75 
-                      ? 'Ótimo Ritmo Geral' 
-                      : 'Precisa de Aceleração'}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="border-t border-slate-100 pt-4 mt-2">
-            <div className="grid grid-cols-2 gap-3 text-center">
-              <div className="bg-slate-50 p-2 rounded-xl border border-slate-100">
-                <span className="text-[9px] font-bold text-slate-400 uppercase block">Meta Total</span>
-                <span className="text-xs font-black text-slate-700 mt-0.5 block">
-                  {formatCurrency(finalValues.vendasMeta + finalValues.duplicatasMeta + finalValues.recebimentosMeta)}
-                </span>
-              </div>
-              <div className="bg-slate-50 p-2 rounded-xl border border-slate-100">
-                <span className="text-[9px] font-bold text-slate-400 uppercase block">Realizado Total</span>
-                <span className="text-xs font-black text-slate-700 mt-0.5 block">
-                  {formatCurrency(finalValues.vendasRealizado + finalValues.duplicatasRealizado + finalValues.recebimentosRealizado)}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Manager Intel / Recommendations (Dicas) */}
-        <div className="lg:col-span-2 bg-slate-50 rounded-3xl border border-slate-100 p-6 flex flex-col justify-between">
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-slate-900 text-white">
-                <Sparkles className="w-4 h-4 fill-amber-300 text-amber-300" />
-              </span>
-              <div>
-                <h3 className="text-sm font-black text-slate-800">Análise Inteligente e Recomendações</h3>
-                <p className="text-xs text-slate-400">Geração automática de diretrizes com base nos dados reais</p>
-              </div>
-            </div>
-
-            <div className="space-y-3 max-h-[220px] overflow-y-auto pr-1">
-              {businessAnalysis.map((msg, idx) => (
-                <div 
-                  key={idx} 
-                  className={`p-3.5 rounded-2xl border text-xs leading-relaxed flex items-start gap-3 transition-all ${
-                    msg.type === 'success' 
-                      ? 'bg-emerald-50/70 border-emerald-100 text-emerald-800' 
-                      : msg.type === 'warning' 
-                        ? 'bg-amber-50/70 border-amber-100 text-amber-800' 
-                        : 'bg-indigo-50/70 border-indigo-100 text-indigo-800'
-                  }`}
-                >
-                  <span className="mt-0.5">
-                    {msg.type === 'success' ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    ) : msg.type === 'warning' ? (
-                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                    ) : (
-                      <Info className="w-4 h-4 text-indigo-600 shrink-0" />
-                    )}
-                  </span>
-                  <div>
-                    <h4 className="font-bold text-slate-900 mb-0.5">{msg.title}</h4>
-                    <p className="opacity-90">{msg.text}</p>
-                  </div>
-                </div>
-              ))}
-
-              {businessAnalysis.length === 0 && (
-                <div className="text-center py-8 text-slate-400">
-                  <Info className="w-8 h-8 mx-auto stroke-1 mb-2" />
-                  <p className="text-xs font-semibold">Sem recomendações extras para este mês.</p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="text-[10px] text-slate-400 font-medium pt-3 border-t border-slate-200/50 mt-4">
-            📌 Dados gerados com base na integração automática dos lançamentos e do cadastro de metas de cada vendedor.
-          </div>
-        </div>
-      </div>
-
       {/* The Three Core Goals Comparison */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
         {/* CARD 1: GENERAL SALES */}
-        <div className="bg-white rounded-3xl border border-slate-100 p-6 shadow-xs space-y-5 flex flex-col justify-between relative overflow-hidden">
+        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5 flex flex-col justify-between relative overflow-hidden">
           <div className="absolute top-0 right-0 w-24 h-24 bg-blue-500/5 rounded-full blur-xl pointer-events-none" />
           
           <div className="space-y-4">
@@ -711,7 +577,7 @@ export default function GerenteMais({
         </div>
 
         {/* CARD 2: DOUBLE SALES / DUPLICATAS */}
-        <div className="bg-white rounded-3xl border border-slate-100 p-6 shadow-xs space-y-5 flex flex-col justify-between relative overflow-hidden">
+        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5 flex flex-col justify-between relative overflow-hidden">
           <div className="absolute top-0 right-0 w-24 h-24 bg-indigo-500/5 rounded-full blur-xl pointer-events-none" />
           
           <div className="space-y-4">
@@ -782,7 +648,7 @@ export default function GerenteMais({
         </div>
 
         {/* CARD 3: RECEIPTS */}
-        <div className="bg-white rounded-3xl border border-slate-100 p-6 shadow-xs space-y-5 flex flex-col justify-between relative overflow-hidden">
+        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5 flex flex-col justify-between relative overflow-hidden">
           <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/5 rounded-full blur-xl pointer-events-none" />
           
           <div className="space-y-4">
@@ -829,10 +695,26 @@ export default function GerenteMais({
                   style={{ width: `${Math.min(finalValues.recebimentosPct, 100)}%` }}
                 />
               </div>
-              <div className="flex justify-between text-[9px] text-slate-400 font-extrabold">
+              <div className="flex justify-between text-[9px] text-slate-400 font-extrabold pb-2">
                 <span>0%</span>
                 <span>Caixa Líquido Recebido</span>
                 <span>100%</span>
+              </div>
+            </div>
+
+            {/* Salary Simulation (0.34% commission on receipts) */}
+            <div className="bg-emerald-50/60 border border-emerald-100 p-3 rounded-2xl space-y-1.5 shadow-2xs">
+              <div className="flex justify-between items-center text-[9px] font-black uppercase tracking-wider text-slate-500">
+                <span>Simulação Salarial</span>
+                <span className="text-[9px] bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-md font-black">
+                  +0.34% Comissão
+                </span>
+              </div>
+              <div className="flex justify-between items-baseline gap-2 pt-0.5">
+                <span className="text-[10px] text-slate-500 font-extrabold uppercase">Minha Comissão:</span>
+                <span className="text-base font-black text-emerald-600 font-mono">
+                  {formatCurrency(finalValues.recebimentosRealizado * 0.0034)}
+                </span>
               </div>
             </div>
           </div>
