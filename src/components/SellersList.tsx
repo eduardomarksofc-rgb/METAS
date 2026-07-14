@@ -444,7 +444,7 @@ export default function SellersList({
         variants={listContainerVariants}
         initial="hidden"
         animate="show"
-        className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start"
+        className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start"
       >
         {displayedSellersData.map(item => {
           const balance = getBalanceStatus(item.aVistaVal, item.crediarioVal);
@@ -455,10 +455,8 @@ export default function SellersList({
               key={item.id}
               variants={cardVariants}
               layout
-              className={`bg-white rounded-2xl border transition-all duration-300 relative overflow-hidden flex flex-col justify-between ${
-                isExpanded 
-                  ? 'border-slate-200 shadow-md p-4 space-y-3.5' 
-                  : 'border-slate-150/80 shadow-xs hover:shadow-sm p-3.5 space-y-2.5 cursor-pointer hover:border-slate-300/80'
+              className={`bg-white rounded-[24px] border border-slate-200 transition-all duration-300 relative overflow-hidden flex flex-col justify-between p-4 cursor-pointer hover:border-slate-300 hover:shadow-md ${
+                isExpanded ? 'shadow-md border-slate-300' : 'shadow-xs'
               }`}
               onClick={() => {
                 if (!isExpanded) {
@@ -472,10 +470,10 @@ export default function SellersList({
                 style={{ backgroundColor: item.cor }}
               />
 
-              <div className="w-full">
+              <div className="w-full space-y-3">
                 {/* Header section of individual card */}
                 <div 
-                  className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 select-none w-full"
+                  className="flex items-center justify-between gap-3 select-none w-full"
                   onClick={(e) => {
                     if (isExpanded) {
                       e.stopPropagation();
@@ -483,82 +481,76 @@ export default function SellersList({
                     }
                   }}
                 >
-                  <div 
-                    className="flex items-center gap-3 min-w-0 w-full sm:w-auto"
-                    onClick={(e) => {
-                      if (isExpanded) {
-                        e.stopPropagation();
-                        toggleExpand(item.id);
-                      }
-                    }}
-                  >
-                    {/* iOS double-ring animated glow avatar */}
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    {/* Compact Avatar */}
                     <div 
-                      className="relative p-0.5 rounded-full flex items-center justify-center transition-transform hover:scale-105 shrink-0"
-                      style={{ border: `2px solid ${item.cor}30` }}
+                      className="relative p-0.5 rounded-full flex items-center justify-center shrink-0"
+                      style={{ border: `1.5px solid ${item.cor}25` }}
                     >
                       <div
-                        className="w-10 h-10 rounded-full flex items-center justify-center text-[11px] font-black text-white shadow-inner relative"
+                        className="w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-black text-white shadow-inner relative"
                         style={{ 
                           background: `linear-gradient(135deg, ${item.cor}, ${item.cor}dd)`,
-                          boxShadow: `0 3px 8px ${item.cor}30` 
                         }}
                       >
                         {item.avatar}
                         
-                        {/* Custom visual achievement status badges */}
                         {item.pct >= 100 && (
-                          <span className="absolute -top-1 -right-1 bg-amber-500 text-white rounded-full p-0.5 shadow-md border border-white">
-                            <Flame className="w-2.5 h-2.5 fill-white" />
+                          <span className="absolute -top-0.5 -right-0.5 bg-amber-500 text-white rounded-full p-0.5 shadow-sm border border-white">
+                            <Flame className="w-2 h-2 fill-white" />
                           </span>
                         )}
                       </div>
                     </div>
 
                     <div className="space-y-0.5 min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <h3 className="text-sm font-black text-slate-800 tracking-tight hover:text-indigo-600 transition-colors truncate">
+                      <div className="flex items-center gap-1.5">
+                        <h3 className="text-xs font-black text-slate-800 tracking-tight truncate">
                           {item.nome}
                         </h3>
+                        {item.canal === 'Online' ? (
+                          <span className="text-[7.5px] font-extrabold text-cyan-600 bg-cyan-50 px-1 py-0.5 rounded-sm border border-cyan-150/40 shrink-0">
+                            ON
+                          </span>
+                        ) : (
+                          <span className="text-[7.5px] font-extrabold text-blue-600 bg-blue-50 px-1 py-0.5 rounded-sm border border-blue-150/40 shrink-0">
+                            LOJA
+                          </span>
+                        )}
                       </div>
-                      <div className="flex items-center gap-1 text-[10px] text-slate-400 font-extrabold tracking-wide uppercase flex-wrap">
-                        <Briefcase className="w-3 h-3 text-slate-300 shrink-0" />
-                        <span className="truncate max-w-[120px] sm:max-w-none">{item.cargo}</span>
-                        <span className="text-slate-200 shrink-0">•</span>
-                        <span className="flex items-center gap-0.5 font-bold shrink-0">
-                          {item.canal === 'Online' ? (
-                            <span className="text-cyan-600 flex items-center gap-0.5 bg-cyan-50 px-1.5 py-0.5 rounded-md border border-cyan-100/50 text-[8px] sm:text-[9px]">
-                              <Smartphone className="w-2.5 h-2.5" /> ONLINE
-                            </span>
-                          ) : (
-                            <span className="text-blue-600 flex items-center gap-0.5 bg-blue-50 px-1.5 py-0.5 rounded-md border border-blue-100/50 text-[8px] sm:text-[9px]">
-                              <Building2 className="w-2.5 h-2.5" /> LOJA
-                            </span>
-                          )}
-                        </span>
-                      </div>
+                      <p className="text-[9px] text-slate-400 font-extrabold tracking-wide uppercase truncate">
+                        {item.cargo}
+                      </p>
                     </div>
                   </div>
 
-                  {/* Actions Area */}
-                  <div className="flex items-center justify-between sm:justify-end gap-1 w-full sm:w-auto pt-2 sm:pt-0 border-t border-slate-50 sm:border-t-0 shrink-0" onClick={(e) => e.stopPropagation()}>
+                  {/* Actions & Target comparison */}
+                  <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
+                    <div className="text-right flex flex-col justify-center">
+                      <span className="text-xs font-black text-slate-800">
+                        {formatCurrency(item.realizadoVal)}
+                      </span>
+                      <span className="text-[8.5px] font-semibold text-slate-400">
+                        de {formatCurrency(item.metaVal)}
+                      </span>
+                    </div>
+
+                    {/* Tiny action buttons */}
                     <div className="flex items-center gap-0.5">
                       <motion.button
-                        whileHover={{ scale: 1.1, backgroundColor: '#f1f5f9' }}
                         whileTap={{ scale: 0.9 }}
                         onClick={(e) => {
                           e.stopPropagation();
                           handleOpenEditForm(item.vendedorObj);
                         }}
                         title="Editar"
-                        className="p-1 text-slate-400 hover:text-slate-800 rounded-lg transition-all cursor-pointer bg-slate-50 border border-slate-100"
+                        className="p-1 hover:bg-slate-50 text-slate-400 hover:text-slate-700 rounded-md transition-colors border border-slate-100"
                       >
-                        <Edit2 className="w-3.5 h-3.5" />
+                        <Edit2 className="w-3 h-3" />
                       </motion.button>
                       
                       {deleteConfirmId === item.id ? (
-                        <div className="flex items-center gap-1 bg-rose-50 border border-rose-100 rounded-xl p-0.5" onClick={(e) => e.stopPropagation()}>
-                          <span className="text-[9px] font-black text-rose-600 px-1.5 uppercase tracking-wider">Confirmar?</span>
+                        <div className="flex items-center gap-0.5 bg-rose-50 border border-rose-100 rounded-md p-0.5">
                           <motion.button
                             whileTap={{ scale: 0.9 }}
                             onClick={(e) => {
@@ -566,9 +558,9 @@ export default function SellersList({
                               onDeleteVendedor(item.id);
                               setDeleteConfirmId(null);
                             }}
-                            className="p-1 bg-rose-600 text-white rounded-lg hover:bg-rose-700 transition-all cursor-pointer shadow-xs"
+                            className="p-0.5 bg-rose-600 text-white rounded-md hover:bg-rose-700 transition-colors shadow-2xs"
                           >
-                            <Check className="w-3 h-3" />
+                            <Check className="w-2.5 h-2.5" />
                           </motion.button>
                           <motion.button
                             whileTap={{ scale: 0.9 }}
@@ -576,61 +568,79 @@ export default function SellersList({
                               e.stopPropagation();
                               setDeleteConfirmId(null);
                             }}
-                            className="p-1 bg-slate-200 text-slate-600 rounded-lg hover:bg-slate-300 transition-all cursor-pointer"
+                            className="p-0.5 bg-slate-200 text-slate-600 rounded-md hover:bg-slate-300 transition-colors"
                           >
-                            <X className="w-3 h-3" />
+                            <X className="w-2.5 h-2.5" />
                           </motion.button>
                         </div>
                       ) : (
                         <motion.button
-                          whileHover={{ scale: 1.1, backgroundColor: '#fef2f2' }}
                           whileTap={{ scale: 0.9 }}
                           onClick={(e) => {
                             e.stopPropagation();
                             setDeleteConfirmId(item.id);
                           }}
                           title="Remover"
-                          className="p-1 text-slate-400 hover:text-rose-600 rounded-lg transition-all cursor-pointer bg-slate-50 border border-slate-100"
+                          className="p-1 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-md transition-colors border border-slate-100"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-3 h-3" />
                         </motion.button>
                       )}
+
+                      <motion.button
+                        whileTap={{ scale: 0.9 }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleExpand(item.id);
+                        }}
+                        className="p-1 text-slate-400 hover:text-slate-700 rounded-md transition-colors ml-0.5"
+                      >
+                        {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                      </motion.button>
                     </div>
-                    
-                    <motion.button
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.95 }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleExpand(item.id);
-                      }}
-                      className="p-1 text-slate-400 hover:text-slate-800 rounded-lg transition-all cursor-pointer ml-1"
-                    >
-                      {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                    </motion.button>
                   </div>
                 </div>
 
-                {/* Collapsed simple view */}
-                {!isExpanded && (
-                  <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex flex-col xs:flex-row items-start xs:items-center justify-between gap-2 text-[10.5px] font-medium text-slate-500 w-full">
-                    <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                      <span className="font-extrabold text-slate-400 text-[9px] xs:text-[10px]">FATURAMENTO:</span>
-                      <span className="font-black text-indigo-600 text-[10px] xs:text-xs">{formatCurrency(item.realizadoVal)}</span>
-                      <span className="text-slate-300">/</span>
-                      <span className="font-bold text-slate-500 text-[10px] xs:text-xs">{formatCurrency(item.metaVal)}</span>
-                    </div>
-                    
-                    <div className="flex items-center gap-1.5 shrink-0 w-full xs:w-auto justify-between xs:justify-end">
-                      <span className={`text-[8px] xs:text-[8.5px] font-black px-1.5 py-0.5 rounded-md border ${balance.color} truncate max-w-[120px] xs:max-w-none`}>
-                        {balance.type === 'balanced' ? 'Ideal 50/50' : balance.type === 'high-avista' ? 'Mais À Vista' : 'Mais Crediário'}
+                {/* Row 2: Integrated Progress Bar with Percentage */}
+                <div className="w-full">
+                  <div className="relative w-full h-4 bg-slate-100 rounded-full overflow-hidden flex items-center">
+                    <motion.div 
+                      initial={{ width: 0 }}
+                      animate={{ width: `${Math.min(item.pct, 100)}%` }}
+                      transition={{ type: 'spring', stiffness: 100, damping: 15 }}
+                      className="h-full rounded-full"
+                      style={{ backgroundColor: item.cor }}
+                    />
+                    <div className="absolute inset-0 flex items-center justify-between px-3 text-[8px] font-black pointer-events-none">
+                      <span className={item.pct > 20 ? 'text-white font-extrabold uppercase tracking-wider' : 'text-slate-500 font-extrabold uppercase tracking-wider'}>
+                        Atingimento
                       </span>
-                      <span style={{ color: item.cor }} className="font-black flex items-center gap-0.5 text-xs bg-slate-50 px-2 py-0.5 rounded-lg border border-slate-100/50 shrink-0">
+                      <span className={item.pct > 85 ? 'text-white font-black' : 'text-slate-800 font-black'}>
                         {item.pct.toFixed(0)}%
                       </span>
                     </div>
                   </div>
-                )}
+                </div>
+
+                {/* Row 3: Small compact chips for À Vista and Crediário */}
+                <div className="flex items-center justify-between w-full text-[9px] pt-0.5">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-extrabold text-[8px] px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 border border-emerald-500/15 flex items-center gap-1">
+                      <span className="w-1 h-1 rounded-full bg-emerald-500" />
+                      Vista: {formatCurrency(item.aVistaVal)}
+                    </span>
+                    <span className="font-extrabold text-[8px] px-1.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-700 border border-indigo-500/15 flex items-center gap-1">
+                      <span className="w-1 h-1 rounded-full bg-indigo-500" />
+                      Crediário: {formatCurrency(item.crediarioVal)}
+                    </span>
+                  </div>
+
+                  {!isExpanded && (
+                    <span className={`text-[7.5px] font-black px-1.5 py-0.5 rounded-md border ${balance.color} shrink-0`}>
+                      {balance.type === 'balanced' ? 'Ideal 50/50' : balance.type === 'high-avista' ? 'Mais Vista' : 'Mais Crediário'}
+                    </span>
+                  )}
+                </div>
 
                 {/* Interactive Apple-style expanded container */}
                 <AnimatePresence>
@@ -642,101 +652,76 @@ export default function SellersList({
                       transition={{ type: 'spring', stiffness: 220, damping: 25 }}
                       className="overflow-hidden"
                     >
-                      <div className="space-y-4 mt-4.5 pt-4 border-t border-slate-100">
+                      <div className="space-y-3.5 mt-3 pt-3 border-t border-slate-100">
                         
                         {/* Goals card compartment */}
-                        <div className="bg-slate-50/60 rounded-2xl p-4 border border-slate-100 space-y-4 relative group">
+                        <div className="bg-slate-50/50 rounded-[20px] p-3 border border-slate-150/60 space-y-3 relative group">
                           
-                          <div className="flex justify-between items-center pb-1">
-                            <span className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                              <Target className="w-4 h-4 text-indigo-500" />
+                          <div className="flex justify-between items-center pb-0.5">
+                            <span className="text-[10px] font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                              <Target className="w-3.5 h-3.5 text-indigo-500" />
                               Meta de {formatMonthFull(mesSelecionado)}
                             </span>
 
                             <motion.button
-                              whileHover={{ scale: 1.03 }}
-                              whileTap={{ scale: 0.97 }}
+                              whileHover={{ scale: 1.02 }}
+                              whileTap={{ scale: 0.98 }}
                               onClick={() => handleOpenMetaForm(item.id)}
-                              className="bg-white hover:bg-slate-50 text-slate-700 font-extrabold text-[10px] px-3 py-1.5 rounded-lg border border-slate-200 transition-all flex items-center gap-1 cursor-pointer shadow-3xs"
+                              className="bg-white hover:bg-slate-50 text-slate-700 font-extrabold text-[9px] px-2.5 py-1.5 rounded-lg border border-slate-200 transition-all flex items-center gap-1 cursor-pointer shadow-3xs"
                             >
-                              <Edit2 className="w-3 h-3 text-slate-500" />
+                              <Edit2 className="w-2.5 h-2.5 text-slate-500" />
                               <span>Ajustar Meta</span>
                             </motion.button>
                           </div>
                           
-                          <div className="grid grid-cols-2 gap-4">
-                            <div className="bg-white p-3 rounded-xl border border-slate-200/40">
-                              <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wider block">Meta Prevista</span>
-                              <p className="text-sm font-black text-slate-800 mt-0.5">
+                          <div className="grid grid-cols-2 gap-2.5">
+                            <div className="bg-white p-2.5 rounded-xl border border-slate-200/40">
+                              <span className="text-[8px] font-extrabold text-slate-400 uppercase tracking-wider block">Meta Prevista</span>
+                              <p className="text-xs font-black text-slate-800 mt-0.5">
                                 {item.metaVal > 0 ? formatCurrency(item.metaVal) : 'R$ 0,00'}
                               </p>
                             </div>
-                            <div className="bg-white p-3 rounded-xl border border-slate-200/40">
-                              <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wider block">Faturado Real</span>
-                              <p className="text-sm font-black text-indigo-600 mt-0.5">
+                            <div className="bg-white p-2.5 rounded-xl border border-slate-200/40">
+                              <span className="text-[8px] font-extrabold text-slate-400 uppercase tracking-wider block">Faturado Real</span>
+                              <p className="text-xs font-black text-indigo-600 mt-0.5">
                                 {item.realizadoVal > 0 ? formatCurrency(item.realizadoVal) : 'R$ 0,00'}
                               </p>
                             </div>
                           </div>
 
-                          {/* Dynamic Apple-style indicator track */}
-                          {item.metaVal > 0 && (
-                            <div className="space-y-1.5">
-                              <div className="flex justify-between text-[10px] font-black uppercase tracking-wider">
-                                <span className="text-slate-400">Progresso do Atingimento</span>
-                                <span style={{ color: item.cor }} className="flex items-center gap-1 bg-white px-2 py-0.5 rounded-md border border-slate-100 shadow-3xs font-extrabold">
-                                  {item.pct >= 100 && <Sparkles className="w-3 h-3" />}
-                                  {item.pct.toFixed(1)}%
-                                </span>
-                              </div>
-                              <div className="w-full h-2.5 bg-slate-200/60 rounded-full overflow-hidden relative border border-slate-100/50">
-                                <motion.div 
-                                  initial={{ width: 0 }}
-                                  animate={{ width: `${Math.min(item.pct, 100)}%` }}
-                                  transition={{ type: 'spring', stiffness: 80, damping: 15 }}
-                                  className="h-full rounded-full relative"
-                                  style={{ backgroundColor: item.cor }}
-                                >
-                                  {/* Dynamic animated glow line */}
-                                  <div className="absolute inset-y-0 right-0 w-2 bg-white/30 rounded-r-full blur-xs" />
-                                </motion.div>
-                              </div>
-                            </div>
-                          )}
-
                           {/* Cash & Installment Division Panel */}
-                          <div className="pt-3.5 border-t border-slate-200/60 space-y-3">
+                          <div className="pt-2.5 border-t border-slate-100 space-y-2.5">
                             <div className="flex justify-between items-center">
-                              <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider flex items-center gap-1">
-                                <Layers className="w-3.5 h-3.5 text-slate-400" />
+                              <span className="text-[8.5px] font-black text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                                <Layers className="w-3 h-3 text-slate-400" />
                                 Divisão de Vendas (Ideal 50% / 50%)
                               </span>
-                              <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-full border ${balance.color}`}>
+                              <span className={`text-[8px] font-black px-2 py-0.5 rounded-full border ${balance.color}`}>
                                 {balance.label}
                               </span>
                             </div>
 
                             {/* Symmetrical comparative numbers cards */}
-                            <div className="grid grid-cols-2 gap-3">
-                              <div className="bg-white p-2.5 rounded-xl border border-slate-200/30">
-                                <span className="text-[9px] font-extrabold text-emerald-600 uppercase block tracking-wider">À Vista</span>
+                            <div className="grid grid-cols-2 gap-2">
+                              <div className="bg-white p-2 rounded-xl border border-slate-100">
+                                <span className="text-[8px] font-extrabold text-emerald-600 uppercase block tracking-wider">À Vista</span>
                                 <div className="flex items-baseline gap-1 mt-0.5 flex-wrap">
-                                  <span className="font-extrabold text-slate-700 text-xs">{formatCurrency(item.aVistaVal)}</span>
-                                  <span className="text-[10px] font-black text-emerald-600">({balance.pctAV.toFixed(0)}%)</span>
+                                  <span className="font-extrabold text-slate-700 text-[10px]">{formatCurrency(item.aVistaVal)}</span>
+                                  <span className="text-[8.5px] font-black text-emerald-600">({balance.pctAV.toFixed(0)}%)</span>
                                 </div>
                               </div>
-                              <div className="bg-white p-2.5 rounded-xl border border-slate-200/30">
-                                <span className="text-[9px] font-extrabold text-indigo-600 uppercase block tracking-wider">Crediário</span>
+                              <div className="bg-white p-2 rounded-xl border border-slate-100">
+                                <span className="text-[8px] font-extrabold text-indigo-600 uppercase block tracking-wider">Crediário</span>
                                 <div className="flex items-baseline gap-1 mt-0.5 flex-wrap">
-                                  <span className="font-extrabold text-slate-700 text-xs">{formatCurrency(item.crediarioVal)}</span>
-                                  <span className="text-[10px] font-black text-indigo-600">({balance.pctCr.toFixed(0)}%)</span>
+                                  <span className="font-extrabold text-slate-700 text-[10px]">{formatCurrency(item.crediarioVal)}</span>
+                                  <span className="text-[8.5px] font-black text-indigo-600">({balance.pctCr.toFixed(0)}%)</span>
                                 </div>
                               </div>
                             </div>
 
                             {/* Dual-colored Proportion Meter */}
-                            <div className="space-y-1.5">
-                              <div className="relative w-full h-3 bg-slate-100 rounded-full flex overflow-hidden border border-slate-200/40 shadow-inner">
+                            <div className="space-y-1">
+                              <div className="relative w-full h-2.5 bg-slate-100 rounded-full flex overflow-hidden border border-slate-200/40">
                                 {/* Centered 50/50 balance visual hairline anchor */}
                                 <div className="absolute left-1/2 top-0 bottom-0 w-0.5 bg-white z-10" />
                                 
@@ -754,21 +739,21 @@ export default function SellersList({
                                 />
                               </div>
                               
-                              <div className="flex justify-between items-center text-[10px] font-extrabold tracking-wider text-slate-400 px-0.5 uppercase">
+                              <div className="flex justify-between items-center text-[8px] font-extrabold tracking-wider text-slate-400 px-0.5 uppercase">
                                 <span className="text-emerald-600">À Vista ({balance.pctAV.toFixed(0)}%)</span>
                                 <span className="text-indigo-600">Crediário ({balance.pctCr.toFixed(0)}%)</span>
                               </div>
                             </div>
 
                             {/* Proactive insight box */}
-                            <div className="text-[11px] text-slate-600 leading-relaxed bg-white p-3 rounded-xl border border-slate-200/30 flex items-start gap-2 shadow-3xs">
-                              <span className="text-indigo-500 font-extrabold">💡 Dica Comercial:</span>
-                              <p className="font-medium italic text-slate-500">{balance.suggestion}</p>
+                            <div className="text-[10px] text-slate-600 leading-relaxed bg-white p-2.5 rounded-xl border border-slate-100 flex items-start gap-1.5">
+                              <span className="text-indigo-500 font-extrabold shrink-0">💡 Dica:</span>
+                              <p className="font-medium italic text-slate-500 leading-normal">{balance.suggestion}</p>
                             </div>
                           </div>
 
                           {/* Add Daily Sale Interactive Action button */}
-                          <div className="pt-3 border-t border-slate-200/60">
+                          <div className="pt-2.5 border-t border-slate-100">
                             <motion.button
                               whileHover={{ scale: 1.01, filter: 'brightness(1.03)' }}
                               whileTap={{ scale: 0.99 }}
@@ -777,10 +762,10 @@ export default function SellersList({
                                 handleOpenQuickAdd(item.id, item.nome, item.cor);
                               }}
                               style={{ backgroundColor: item.cor }}
-                              className="w-full py-2.5 text-white text-xs font-extrabold rounded-xl shadow-xs active:scale-[0.98] transition-all duration-150 cursor-pointer flex items-center justify-center gap-1.5"
+                              className="w-full py-2.5 text-white text-[10px] font-black rounded-xl shadow-xs active:scale-[0.98] transition-all duration-150 cursor-pointer flex items-center justify-center gap-1"
                             >
-                              <Plus className="w-4 h-4 stroke-[3px]" />
-                              <span>Alimentar Venda do Dia (Faturamento)</span>
+                              <Plus className="w-3.5 h-3.5 stroke-[3px]" />
+                              <span>Alimentar Venda do Dia</span>
                             </motion.button>
                           </div>
                         </div>

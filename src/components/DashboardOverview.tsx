@@ -508,19 +508,6 @@ export default function DashboardOverview({
               </div>
             </div>
           </div>
-
-          {/* Alert notice if À Vista > Crediário */}
-          {stats.alertaVistaMaior && (
-            <div className="mt-4 bg-red-50/80 border border-red-100 p-3 rounded-xl flex items-start gap-2.5 animate-pulse">
-              <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-              <div className="text-[10px] leading-relaxed">
-                <span className="font-black text-red-700 uppercase block tracking-wider text-[9px]">Foco no Crediário</span>
-                <p className="text-red-600 font-medium">
-                  Alerta: As vendas À Vista (<span className="font-black">{stats.pctAVista.toFixed(0)}%</span>) superaram as de Crediário (<span className="font-black">{stats.pctCrediario.toFixed(0)}%</span>). Priorize as vendas no crediário para atingir os objetivos comerciais!
-                </p>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* KPI 2: Recebimentos & Comissão do Gerente */}
