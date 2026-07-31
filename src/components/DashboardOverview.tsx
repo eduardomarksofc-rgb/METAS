@@ -114,9 +114,6 @@ export default function DashboardOverview({
     const storeGoal = metaGeralObj?.vendasMeta || totalMeta || 100000;
     const storeProgressPct = storeGoal > 0 ? (totalVendas / storeGoal) * 100 : 0;
 
-    // Remaining goal faturamento
-    const remainingToGoal = Math.max(0, storeGoal - totalVendas);
-
     // Cash and Crediario totals from individual metas/achievements
     const totalAVista = filteredMetas.reduce((sum, m) => sum + (m.valorAVista || 0), 0);
     
@@ -125,6 +122,15 @@ export default function DashboardOverview({
     const totalCrediario = (metaGeralObj?.duplicatasRealizadoOverride !== undefined && metaGeralObj?.duplicatasRealizadoOverride !== null)
       ? metaGeralObj.duplicatasRealizadoOverride
       : baseCrediario;
+
+    // Duplicatas & Recebimentos goals from metaGeralObj or calculated defaults
+    const duplicatasMeta = metaGeralObj?.duplicatasMeta ?? (storeGoal * 0.5);
+    const recebimentosMeta = metaGeralObj?.recebimentosMeta ?? (storeGoal * 0.8);
+
+    // Remaining goal values for the month
+    const remainingToGoal = Math.max(0, storeGoal - totalVendas);
+    const remainingDuplicatasToGoal = Math.max(0, duplicatasMeta - totalCrediario);
+    const remainingRecebimentosToGoal = Math.max(0, recebimentosMeta - totalRecebido);
 
     const totalVistaCrediarioCombined = totalAVista + totalCrediario;
 
@@ -142,6 +148,10 @@ export default function DashboardOverview({
       storeGoal,
       storeProgressPct,
       remainingToGoal,
+      duplicatasMeta,
+      recebimentosMeta,
+      remainingDuplicatasToGoal,
+      remainingRecebimentosToGoal,
       metaGeralObj,
       totalAVista,
       totalCrediario,
@@ -151,7 +161,7 @@ export default function DashboardOverview({
     };
   }, [recebimentos, metas, metasGerais, mesSelecionado, vendedores]);
 
-  // Working day calculations
+  // Working day calculations & daily targets for all 3 pillars
   const workingDaysAnalysis = useMemo(() => {
     const diasUteisAtuais = stats.metaGeralObj?.diasUteis || getDefaultWorkingDays(mesSelecionado);
     const diasRestantes = getWorkingDaysRemaining(diasUteisAtuais, mesSelecionado);
@@ -168,12 +178,20 @@ export default function DashboardOverview({
     const projectionPctOfGoal = stats.storeGoal > 0 ? (projectedSales / stats.storeGoal) * 100 : 0;
     const meetsGoal = projectedSales >= stats.storeGoal;
 
-    // Original required daily goal
+    // 1. Vendas Gerais Daily Goals
     const originalRequiredDaily = stats.storeGoal / totalDaysCount;
-
-    // Remaining required daily to hit goal
     const remainingRequiredDaily = remainingDaysCount > 0 
       ? (stats.remainingToGoal / remainingDaysCount) 
+      : 0;
+
+    // 2. Duplicatas (Crediário) Daily Goals
+    const duplicatasRequiredDaily = remainingDaysCount > 0
+      ? (stats.remainingDuplicatasToGoal / remainingDaysCount)
+      : 0;
+
+    // 3. Recebimentos Daily Goals
+    const recebimentosRequiredDaily = remainingDaysCount > 0
+      ? (stats.remainingRecebimentosToGoal / remainingDaysCount)
       : 0;
 
     return {
@@ -187,7 +205,9 @@ export default function DashboardOverview({
       projectionPctOfGoal,
       meetsGoal,
       originalRequiredDaily,
-      remainingRequiredDaily
+      remainingRequiredDaily,
+      duplicatasRequiredDaily,
+      recebimentosRequiredDaily
     };
   }, [stats, mesSelecionado]);
 
@@ -330,19 +350,41 @@ export default function DashboardOverview({
       text += `👤 *${s.vendedor.nome.toUpperCase()}*\n`;
       text += `✅ Vendido: ${formatCurrency(s.vendasVal)}\n`;
       text += `📉 Falta: ${formatCurrency(faltaVal)}\n`;
-      text += `🔥 Meta Diária: ${formatCurrency(metaDiaria)}\n\n`;
+      text += `🔥 Meta Diária: ${formatCurrency(metaDiaria)}\n`;
+
+      // Aviso se vendas À Vista forem 50% ou mais em relação ao Crediário
+      if ((s.aVistaVal + s.crediarioVal) > 0 && s.pctAVista >= 50) {
+        text += `⚠️ *Aviso:* À Vista (${s.pctAVista.toFixed(0)}%) elevado. O ideal é focar no Crediário (${s.pctCrediario.toFixed(0)}%)!\n`;
+      }
+
+      text += `\n`;
     });
 
-    // Store total (LOJA)
+    // Store totals (LOJA)
     const vendasMeta = stats.storeGoal;
     const vendasRealizado = stats.totalVendas;
     const lojaFalta = Math.max(0, vendasMeta - vendasRealizado);
-    const lojaMetaDiaria = totalDiasRestantes > 0 ? (lojaFalta / totalDiasRestantes) : 0;
+    const lojaMetaDiaria = workingDaysAnalysis.remainingRequiredDaily;
 
-    text += `🏢 *LOJA DE METAS*\n`;
-    text += `✅ Vendido: ${formatCurrency(vendasRealizado)}\n`;
-    text += `📉 Falta: ${formatCurrency(lojaFalta)}\n`;
-    text += `🔥 Meta Diária: ${formatCurrency(lojaMetaDiaria)}\n`;
+    const duplicatasMeta = stats.duplicatasMeta;
+    const duplicatasRealizado = stats.totalCrediario;
+    const duplicatasFalta = Math.max(0, duplicatasMeta - duplicatasRealizado);
+    const duplicatasMetaDiaria = workingDaysAnalysis.duplicatasRequiredDaily;
+
+    const recebimentosMeta = stats.recebimentosMeta;
+    const recebimentosRealizado = stats.totalRecebido;
+    const recebimentosFalta = Math.max(0, recebimentosMeta - recebimentosRealizado);
+    const recebimentosMetaDiaria = workingDaysAnalysis.recebimentosRequiredDaily;
+
+    text += `🏢 *METAS DA LOJA*\n`;
+    text += `🛍️ *Vendas Gerais:* ${formatCurrency(vendasRealizado)} / ${formatCurrency(vendasMeta)}\n`;
+    text += `   🔥 Meta Diária: ${formatCurrency(lojaMetaDiaria)}/dia\n\n`;
+
+    text += `💳 *Duplicatas (Crediário):* ${formatCurrency(duplicatasRealizado)} / ${formatCurrency(duplicatasMeta)}\n`;
+    text += `   🔥 Meta Diária: ${formatCurrency(duplicatasMetaDiaria)}/dia\n\n`;
+
+    text += `💰 *Recebimentos:* ${formatCurrency(recebimentosRealizado)} / ${formatCurrency(recebimentosMeta)}\n`;
+    text += `   🔥 Meta Diária: ${formatCurrency(recebimentosMetaDiaria)}/dia\n`;
 
     return `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
   };
@@ -416,6 +458,143 @@ export default function DashboardOverview({
               <Plus className="w-4 h-4" />
             </button>
           )}
+        </div>
+      </div>
+
+      {/* Dynamic 3-Pillar Daily Goals Card Bar (Vendas Gerais, Duplicatas, Recebimentos) */}
+      <div id="metas-diarias-card" className="bg-white rounded-[28px] p-6 border border-slate-200 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <span className="p-1.5 rounded-xl bg-amber-50 text-amber-600">
+                <Flame className="w-4 h-4 fill-amber-500 text-amber-500" />
+              </span>
+              <h3 className="text-base font-black text-slate-900 tracking-tight">Ritmo Comercial & Metas Diárias</h3>
+            </div>
+            <p className="text-slate-400 text-xs font-bold uppercase tracking-wider">
+              Metas diárias necessárias para os <span className="text-indigo-600 font-black">{workingDaysAnalysis.remainingDaysCount} dias úteis restantes</span> (de {workingDaysAnalysis.totalDaysCount} dias no mês)
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 bg-indigo-50/70 border border-indigo-100 text-indigo-700 px-3 py-1.5 rounded-xl text-xs font-black shrink-0">
+            <Calendar className="w-3.5 h-3.5" />
+            <span>{workingDaysAnalysis.remainingDaysCount} dias restantes</span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+          
+          {/* Card 1: Vendas Gerais */}
+          <div className="bg-slate-50/70 p-4 rounded-2xl border border-slate-200/60 space-y-3 relative overflow-hidden flex flex-col justify-between hover:border-slate-300 transition-all">
+            <div className="space-y-2">
+              <div className="flex justify-between items-center">
+                <span className="text-[10px] font-black uppercase tracking-wider text-indigo-600 flex items-center gap-1">
+                  <TrendingUp className="w-3.5 h-3.5" /> Vendas Gerais (Loja)
+                </span>
+                <span className="text-[9px] font-black bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-mono">
+                  {(stats.storeGoal > 0 ? (stats.totalVendas / stats.storeGoal) * 100 : 0).toFixed(0)}%
+                </span>
+              </div>
+
+              <div>
+                <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wide block">
+                  Meta Diária Necessária
+                </span>
+                <div className="flex items-baseline gap-1 mt-0.5">
+                  <h4 className="text-2xl font-black text-indigo-900 font-mono tracking-tight">
+                    {formatCurrency(workingDaysAnalysis.remainingRequiredDaily)}
+                  </h4>
+                  <span className="text-xs font-bold text-slate-400">/dia</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-200/50 grid grid-cols-2 gap-2 text-[10px]">
+              <div>
+                <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Meta Mês:</span>
+                <span className="font-black text-slate-800 font-mono">{formatCurrency(stats.storeGoal)}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Realizado:</span>
+                <span className="font-black text-indigo-600 font-mono">{formatCurrency(stats.totalVendas)}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Card 2: Vendas em Duplicata (Crediário) */}
+          <div className="bg-slate-50/70 p-4 rounded-2xl border border-slate-200/60 space-y-3 relative overflow-hidden flex flex-col justify-between hover:border-slate-300 transition-all">
+            <div className="space-y-2">
+              <div className="flex justify-between items-center">
+                <span className="text-[10px] font-black uppercase tracking-wider text-purple-600 flex items-center gap-1">
+                  <CreditCard className="w-3.5 h-3.5" /> Duplicatas (Crediário)
+                </span>
+                <span className="text-[9px] font-black bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full font-mono">
+                  {(stats.duplicatasMeta > 0 ? (stats.totalCrediario / stats.duplicatasMeta) * 100 : 0).toFixed(0)}%
+                </span>
+              </div>
+
+              <div>
+                <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wide block">
+                  Meta Diária Necessária
+                </span>
+                <div className="flex items-baseline gap-1 mt-0.5">
+                  <h4 className="text-2xl font-black text-purple-900 font-mono tracking-tight">
+                    {formatCurrency(workingDaysAnalysis.duplicatasRequiredDaily)}
+                  </h4>
+                  <span className="text-xs font-bold text-slate-400">/dia</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-200/50 grid grid-cols-2 gap-2 text-[10px]">
+              <div>
+                <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Meta Mês:</span>
+                <span className="font-black text-slate-800 font-mono">{formatCurrency(stats.duplicatasMeta)}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Realizado:</span>
+                <span className="font-black text-purple-600 font-mono">{formatCurrency(stats.totalCrediario)}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Card 3: Recebimentos */}
+          <div className="bg-slate-50/70 p-4 rounded-2xl border border-slate-200/60 space-y-3 relative overflow-hidden flex flex-col justify-between hover:border-slate-300 transition-all">
+            <div className="space-y-2">
+              <div className="flex justify-between items-center">
+                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-600 flex items-center gap-1">
+                  <Coins className="w-3.5 h-3.5" /> Recebimentos
+                </span>
+                <span className="text-[9px] font-black bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-mono">
+                  {(stats.recebimentosMeta > 0 ? (stats.totalRecebido / stats.recebimentosMeta) * 100 : 0).toFixed(0)}%
+                </span>
+              </div>
+
+              <div>
+                <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wide block">
+                  Meta Diária Necessária
+                </span>
+                <div className="flex items-baseline gap-1 mt-0.5">
+                  <h4 className="text-2xl font-black text-emerald-900 font-mono tracking-tight">
+                    {formatCurrency(workingDaysAnalysis.recebimentosRequiredDaily)}
+                  </h4>
+                  <span className="text-xs font-bold text-slate-400">/dia</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-200/50 grid grid-cols-2 gap-2 text-[10px]">
+              <div>
+                <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Meta Mês:</span>
+                <span className="font-black text-slate-800 font-mono">{formatCurrency(stats.recebimentosMeta)}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Realizado:</span>
+                <span className="font-black text-emerald-600 font-mono">{formatCurrency(stats.totalRecebido)}</span>
+              </div>
+            </div>
+          </div>
+
         </div>
       </div>
 

@@ -207,6 +207,22 @@ export default function GerenteMais({
     return 0;
   }, [metaFaturamentoFaltante, diasRestantes]);
 
+  const metaDiariaDuplicatasNecessaria = useMemo(() => {
+    const falta = finalValues.duplicatasMeta - finalValues.duplicatasRealizado;
+    if (falta > 0 && diasRestantes.length > 0) {
+      return falta / diasRestantes.length;
+    }
+    return 0;
+  }, [finalValues, diasRestantes]);
+
+  const metaDiariaRecebimentosNecessaria = useMemo(() => {
+    const falta = finalValues.recebimentosMeta - finalValues.recebimentosRealizado;
+    if (falta > 0 && diasRestantes.length > 0) {
+      return falta / diasRestantes.length;
+    }
+    return 0;
+  }, [finalValues, diasRestantes]);
+
   const metaDiariaMedia = useMemo(() => {
     const totalDias = diasUteisAtuais.length || 1;
     return finalValues.vendasMeta / totalDias;
@@ -630,6 +646,28 @@ export default function GerenteMais({
                 <span>100%</span>
               </div>
             </div>
+
+            {/* Meta Diária Restante e Planejamento */}
+            <div className="bg-slate-50 border border-slate-100 rounded-2xl p-3 flex justify-between items-center text-[11px] mt-2 shadow-2xs">
+              <div className="space-y-0.5">
+                <span className="text-slate-400 font-bold uppercase text-[9px] block">Meta Diária Necessária</span>
+                {metaDiariaDuplicatasNecessaria > 0 ? (
+                  <span className="font-extrabold text-indigo-600 block">
+                    {formatCurrency(metaDiariaDuplicatasNecessaria)}/dia
+                  </span>
+                ) : (
+                  <span className="font-extrabold text-emerald-600 block flex items-center gap-0.5">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-500 animate-pulse" /> Meta Batida! 🎉
+                  </span>
+                )}
+              </div>
+              <div className="text-right space-y-0.5">
+                <span className="text-slate-400 font-bold uppercase text-[9px] block">Dias Restantes</span>
+                <span className="font-extrabold text-slate-700 block">
+                  {diasRestantes.length} / {diasUteisAtuais.length} dias
+                </span>
+              </div>
+            </div>
           </div>
 
           <div className="pt-4 border-t border-slate-100 text-[10px] text-slate-500 flex items-center gap-1.5">
@@ -699,6 +737,28 @@ export default function GerenteMais({
                 <span>0%</span>
                 <span>Caixa Líquido Recebido</span>
                 <span>100%</span>
+              </div>
+            </div>
+
+            {/* Meta Diária Restante e Planejamento */}
+            <div className="bg-slate-50 border border-slate-100 rounded-2xl p-3 flex justify-between items-center text-[11px] shadow-2xs">
+              <div className="space-y-0.5">
+                <span className="text-slate-400 font-bold uppercase text-[9px] block">Meta Diária Necessária</span>
+                {metaDiariaRecebimentosNecessaria > 0 ? (
+                  <span className="font-extrabold text-emerald-600 block">
+                    {formatCurrency(metaDiariaRecebimentosNecessaria)}/dia
+                  </span>
+                ) : (
+                  <span className="font-extrabold text-emerald-600 block flex items-center gap-0.5">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-500 animate-pulse" /> Meta Batida! 🎉
+                  </span>
+                )}
+              </div>
+              <div className="text-right space-y-0.5">
+                <span className="text-slate-400 font-bold uppercase text-[9px] block">Dias Restantes</span>
+                <span className="font-extrabold text-slate-700 block">
+                  {diasRestantes.length} / {diasUteisAtuais.length} dias
+                </span>
               </div>
             </div>
 
