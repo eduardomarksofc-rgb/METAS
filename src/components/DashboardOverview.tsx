@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Vendedor, Recebimento, Meta, MetaGeral } from '../types';
 import { formatCurrency, formatMonthFull, getDefaultWorkingDays, getWorkingDaysRemaining } from '../utils';
+import SellerRanking from './SellerRanking';
 import { 
   TrendingUp, 
   DollarSign, 
@@ -409,27 +410,27 @@ export default function DashboardOverview({
         </motion.a>
       </div>
       
-      {/* iOS 26 Inspired Glassmorphic Header */}
-      <div id="ios-header-card" className="bg-white p-6 rounded-[32px] border border-slate-200 shadow-sm flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 relative overflow-hidden">
-        <div className="space-y-2">
-          <h2 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+      {/* iOS Inspired Glassmorphic Header */}
+      <div id="ios-header-card" className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-[32px] border border-slate-200 shadow-sm flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 sm:gap-6 relative overflow-hidden">
+        <div className="space-y-1 sm:space-y-2 min-w-0">
+          <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
             Metas de Performance
           </h2>
-          <p className="text-slate-500 text-xs font-bold uppercase tracking-widest">
+          <p className="text-slate-500 text-[10px] sm:text-xs font-bold uppercase tracking-widest truncate">
             Acompanhamento em tempo real • <span className="text-indigo-600 font-black">{formatMonthFull(mesSelecionado)}</span>
           </p>
         </div>
 
         {/* Dynamic iOS Horizontal Segment Month Slider with "+" Creator Button */}
         <div className="w-full lg:w-auto flex items-center gap-2 bg-slate-100/70 p-1.5 rounded-2xl border border-slate-200/40">
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none max-w-[280px] sm:max-w-[420px] lg:max-w-md py-0.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none max-w-full sm:max-w-[420px] lg:max-w-md py-0.5 min-w-0">
             {mesesDisponiveis.map(m => {
               const isSelected = mesSelecionado === m;
               return (
                 <button
                   key={m}
                   onClick={() => setMesSelecionado(m)}
-                  className={`relative px-4 py-2 rounded-xl text-xs font-black tracking-tight transition-all duration-200 whitespace-nowrap cursor-pointer ${
+                  className={`relative px-3 sm:px-4 py-2 rounded-xl text-xs font-black tracking-tight transition-all duration-200 whitespace-nowrap cursor-pointer shrink-0 ${
                     isSelected 
                       ? 'bg-white text-slate-900 shadow-sm border border-slate-200/30' 
                       : 'text-slate-500 hover:text-slate-900'
@@ -453,7 +454,7 @@ export default function DashboardOverview({
             <button
               onClick={() => setIsMonthModalOpen(true)}
               title="Criar Novo Mês Comercial"
-              className="p-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer border border-transparent flex items-center justify-center"
+              className="p-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer border border-transparent flex items-center justify-center shrink-0"
             >
               <Plus className="w-4 h-4" />
             </button>
@@ -462,17 +463,17 @@ export default function DashboardOverview({
       </div>
 
       {/* Dynamic 3-Pillar Daily Goals Card Bar (Vendas Gerais, Duplicatas, Recebimentos) */}
-      <div id="metas-diarias-card" className="bg-white rounded-[28px] p-6 border border-slate-200 shadow-sm space-y-4">
+      <div id="metas-diarias-card" className="bg-white rounded-2xl sm:rounded-[28px] p-4 sm:p-6 border border-slate-200 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-          <div className="space-y-0.5">
+          <div className="space-y-0.5 min-w-0">
             <div className="flex items-center gap-2">
-              <span className="p-1.5 rounded-xl bg-amber-50 text-amber-600">
+              <span className="p-1.5 rounded-xl bg-amber-50 text-amber-600 shrink-0">
                 <Flame className="w-4 h-4 fill-amber-500 text-amber-500" />
               </span>
-              <h3 className="text-base font-black text-slate-900 tracking-tight">Ritmo Comercial & Metas Diárias</h3>
+              <h3 className="text-sm sm:text-base font-black text-slate-900 tracking-tight">Ritmo Comercial & Metas Diárias</h3>
             </div>
-            <p className="text-slate-400 text-xs font-bold uppercase tracking-wider">
-              Metas diárias necessárias para os <span className="text-indigo-600 font-black">{workingDaysAnalysis.remainingDaysCount} dias úteis restantes</span> (de {workingDaysAnalysis.totalDaysCount} dias no mês)
+            <p className="text-slate-400 text-[10px] sm:text-xs font-bold uppercase tracking-wider leading-relaxed">
+              Metas necessárias p/ <span className="text-indigo-600 font-black">{workingDaysAnalysis.remainingDaysCount} dias úteis restantes</span> (de {workingDaysAnalysis.totalDaysCount} dias)
             </p>
           </div>
 
@@ -487,11 +488,11 @@ export default function DashboardOverview({
           {/* Card 1: Vendas Gerais */}
           <div className="bg-slate-50/70 p-4 rounded-2xl border border-slate-200/60 space-y-3 relative overflow-hidden flex flex-col justify-between hover:border-slate-300 transition-all">
             <div className="space-y-2">
-              <div className="flex justify-between items-center">
-                <span className="text-[10px] font-black uppercase tracking-wider text-indigo-600 flex items-center gap-1">
-                  <TrendingUp className="w-3.5 h-3.5" /> Vendas Gerais (Loja)
+              <div className="flex justify-between items-center gap-2">
+                <span className="text-[10px] font-black uppercase tracking-wider text-indigo-600 flex items-center gap-1 min-w-0 truncate">
+                  <TrendingUp className="w-3.5 h-3.5 shrink-0" /> Vendas Gerais (Loja)
                 </span>
-                <span className="text-[9px] font-black bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-mono">
+                <span className="text-[9px] font-black bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-mono shrink-0">
                   {(stats.storeGoal > 0 ? (stats.totalVendas / stats.storeGoal) * 100 : 0).toFixed(0)}%
                 </span>
               </div>
@@ -500,23 +501,23 @@ export default function DashboardOverview({
                 <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wide block">
                   Meta Diária Necessária
                 </span>
-                <div className="flex items-baseline gap-1 mt-0.5">
-                  <h4 className="text-2xl font-black text-indigo-900 font-mono tracking-tight">
+                <div className="flex items-baseline gap-1 mt-0.5 min-w-0">
+                  <h4 className="text-xl sm:text-2xl font-black text-indigo-900 font-mono tracking-tight truncate">
                     {formatCurrency(workingDaysAnalysis.remainingRequiredDaily)}
                   </h4>
-                  <span className="text-xs font-bold text-slate-400">/dia</span>
+                  <span className="text-xs font-bold text-slate-400 shrink-0">/dia</span>
                 </div>
               </div>
             </div>
 
             <div className="pt-2 border-t border-slate-200/50 grid grid-cols-2 gap-2 text-[10px]">
-              <div>
+              <div className="min-w-0">
                 <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Meta Mês:</span>
-                <span className="font-black text-slate-800 font-mono">{formatCurrency(stats.storeGoal)}</span>
+                <span className="font-black text-slate-800 font-mono truncate block">{formatCurrency(stats.storeGoal)}</span>
               </div>
-              <div>
+              <div className="min-w-0">
                 <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Realizado:</span>
-                <span className="font-black text-indigo-600 font-mono">{formatCurrency(stats.totalVendas)}</span>
+                <span className="font-black text-indigo-600 font-mono truncate block">{formatCurrency(stats.totalVendas)}</span>
               </div>
             </div>
           </div>
@@ -524,11 +525,11 @@ export default function DashboardOverview({
           {/* Card 2: Vendas em Duplicata (Crediário) */}
           <div className="bg-slate-50/70 p-4 rounded-2xl border border-slate-200/60 space-y-3 relative overflow-hidden flex flex-col justify-between hover:border-slate-300 transition-all">
             <div className="space-y-2">
-              <div className="flex justify-between items-center">
-                <span className="text-[10px] font-black uppercase tracking-wider text-purple-600 flex items-center gap-1">
-                  <CreditCard className="w-3.5 h-3.5" /> Duplicatas (Crediário)
+              <div className="flex justify-between items-center gap-2">
+                <span className="text-[10px] font-black uppercase tracking-wider text-purple-600 flex items-center gap-1 min-w-0 truncate">
+                  <CreditCard className="w-3.5 h-3.5 shrink-0" /> Duplicatas (Crediário)
                 </span>
-                <span className="text-[9px] font-black bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full font-mono">
+                <span className="text-[9px] font-black bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full font-mono shrink-0">
                   {(stats.duplicatasMeta > 0 ? (stats.totalCrediario / stats.duplicatasMeta) * 100 : 0).toFixed(0)}%
                 </span>
               </div>
@@ -537,23 +538,23 @@ export default function DashboardOverview({
                 <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wide block">
                   Meta Diária Necessária
                 </span>
-                <div className="flex items-baseline gap-1 mt-0.5">
-                  <h4 className="text-2xl font-black text-purple-900 font-mono tracking-tight">
+                <div className="flex items-baseline gap-1 mt-0.5 min-w-0">
+                  <h4 className="text-xl sm:text-2xl font-black text-purple-900 font-mono tracking-tight truncate">
                     {formatCurrency(workingDaysAnalysis.duplicatasRequiredDaily)}
                   </h4>
-                  <span className="text-xs font-bold text-slate-400">/dia</span>
+                  <span className="text-xs font-bold text-slate-400 shrink-0">/dia</span>
                 </div>
               </div>
             </div>
 
             <div className="pt-2 border-t border-slate-200/50 grid grid-cols-2 gap-2 text-[10px]">
-              <div>
+              <div className="min-w-0">
                 <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Meta Mês:</span>
-                <span className="font-black text-slate-800 font-mono">{formatCurrency(stats.duplicatasMeta)}</span>
+                <span className="font-black text-slate-800 font-mono truncate block">{formatCurrency(stats.duplicatasMeta)}</span>
               </div>
-              <div>
+              <div className="min-w-0">
                 <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Realizado:</span>
-                <span className="font-black text-purple-600 font-mono">{formatCurrency(stats.totalCrediario)}</span>
+                <span className="font-black text-purple-600 font-mono truncate block">{formatCurrency(stats.totalCrediario)}</span>
               </div>
             </div>
           </div>
@@ -561,11 +562,11 @@ export default function DashboardOverview({
           {/* Card 3: Recebimentos */}
           <div className="bg-slate-50/70 p-4 rounded-2xl border border-slate-200/60 space-y-3 relative overflow-hidden flex flex-col justify-between hover:border-slate-300 transition-all">
             <div className="space-y-2">
-              <div className="flex justify-between items-center">
-                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-600 flex items-center gap-1">
-                  <Coins className="w-3.5 h-3.5" /> Recebimentos
+              <div className="flex justify-between items-center gap-2">
+                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-600 flex items-center gap-1 min-w-0 truncate">
+                  <Coins className="w-3.5 h-3.5 shrink-0" /> Recebimentos
                 </span>
-                <span className="text-[9px] font-black bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-mono">
+                <span className="text-[9px] font-black bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-mono shrink-0">
                   {(stats.recebimentosMeta > 0 ? (stats.totalRecebido / stats.recebimentosMeta) * 100 : 0).toFixed(0)}%
                 </span>
               </div>
@@ -574,23 +575,23 @@ export default function DashboardOverview({
                 <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wide block">
                   Meta Diária Necessária
                 </span>
-                <div className="flex items-baseline gap-1 mt-0.5">
-                  <h4 className="text-2xl font-black text-emerald-900 font-mono tracking-tight">
+                <div className="flex items-baseline gap-1 mt-0.5 min-w-0">
+                  <h4 className="text-xl sm:text-2xl font-black text-emerald-900 font-mono tracking-tight truncate">
                     {formatCurrency(workingDaysAnalysis.recebimentosRequiredDaily)}
                   </h4>
-                  <span className="text-xs font-bold text-slate-400">/dia</span>
+                  <span className="text-xs font-bold text-slate-400 shrink-0">/dia</span>
                 </div>
               </div>
             </div>
 
             <div className="pt-2 border-t border-slate-200/50 grid grid-cols-2 gap-2 text-[10px]">
-              <div>
+              <div className="min-w-0">
                 <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Meta Mês:</span>
-                <span className="font-black text-slate-800 font-mono">{formatCurrency(stats.recebimentosMeta)}</span>
+                <span className="font-black text-slate-800 font-mono truncate block">{formatCurrency(stats.recebimentosMeta)}</span>
               </div>
-              <div>
+              <div className="min-w-0">
                 <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Realizado:</span>
-                <span className="font-black text-emerald-600 font-mono">{formatCurrency(stats.totalRecebido)}</span>
+                <span className="font-black text-emerald-600 font-mono truncate block">{formatCurrency(stats.totalRecebido)}</span>
               </div>
             </div>
           </div>
@@ -742,160 +743,22 @@ export default function DashboardOverview({
 
       </div>
 
-      {/* Main Analysis Section: Team Ranking Leaderboard vs Analytics Summary */}
+      {/* Main Analysis Section: Team Ranking Leaderboard & Progress Gauge */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
-        {/* Team Leaderboard Card */}
-        <div className="lg:col-span-2 bg-white rounded-[32px] border border-slate-200 p-6 shadow-sm flex flex-col justify-between space-y-6">
-          <div className="space-y-5">
-            <div className="flex justify-between items-center">
-              <div>
-                <h3 className="text-base font-black text-slate-900 tracking-tight">Leaderboard & Eficiência Individual</h3>
-                <p className="text-slate-400 text-xs">Acompanhamento e entrega acumulada de cada vendedor no período</p>
-              </div>
-              <span className="p-2 rounded-xl bg-slate-50 border border-slate-100 text-slate-500">
-                <Award className="w-5 h-5" />
-              </span>
-            </div>
-
-            <div className="space-y-3 pt-1">
-              {rankingVendedores.length === 0 ? (
-                <div className="text-center py-10 text-slate-400 text-xs font-medium">
-                  <User className="w-8 h-8 text-slate-200 mx-auto mb-2 animate-bounce" />
-                  <span>Nenhuma meta de faturamento cadastrada para este mês.</span>
-                </div>
-              ) : (
-                rankingVendedores.map(({ vendedor, vendasVal, metaVal, percentMeta, pctAVista, pctCrediario, canals }, index) => {
-                  const isMet = percentMeta >= 100;
-                  
-                  // Top 3 badges
-                  let positionBadge;
-                  if (index === 0 && vendasVal > 0) {
-                    positionBadge = <span className="text-sm">🥇</span>;
-                  } else if (index === 1 && vendasVal > 0) {
-                    positionBadge = <span className="text-sm">🥈</span>;
-                  } else if (index === 2 && vendasVal > 0) {
-                    positionBadge = <span className="text-sm">🥉</span>;
-                  } else {
-                    positionBadge = <span className="text-[10px] font-bold text-slate-400 font-mono">#{index + 1}</span>;
-                  }
-
-                  const hasVendas = vendasVal > 0;
-                  const crediarioFocoAlcancado = pctCrediario >= pctAVista;
-
-                  // Combined Visual split progress bar
-                  const displayPercent = Math.min(percentMeta, 100);
-
-                  return (
-                    <div key={vendedor.id} className="group bg-slate-50/40 p-2.5 rounded-xl border border-slate-100/50 flex flex-col gap-2.5 transition-all hover:bg-slate-50">
-                      <div className="flex justify-between items-center gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <div className="w-5 text-center shrink-0">
-                            {positionBadge}
-                          </div>
-                          
-                          <div className="relative shrink-0">
-                            <div 
-                              className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-black text-white shadow-xs"
-                              style={{ 
-                                background: `linear-gradient(135deg, ${vendedor.cor}, ${vendedor.cor}cc)` 
-                              }}
-                            >
-                              {vendedor.avatar || vendedor.nome.substring(0,2).toUpperCase()}
-                            </div>
-                            {isMet && (
-                              <span className="absolute -top-0.5 -right-0.5 bg-amber-500 text-white rounded-full p-0.5 shadow-md border border-white">
-                                <Flame className="w-2 h-2 fill-white" />
-                              </span>
-                            )}
-                          </div>
-                          
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <h4 className="text-xs font-black text-slate-800 truncate leading-none">{vendedor.nome}</h4>
-                              {canals.includes('Online') ? (
-                                <span className="text-cyan-600 text-[7px] font-bold bg-cyan-50/70 px-1 py-0.2 rounded uppercase tracking-wider">ON</span>
-                              ) : (
-                                <span className="text-indigo-600 text-[7px] font-bold bg-indigo-50/70 px-1 py-0.2 rounded uppercase tracking-wider">LOJA</span>
-                              )}
-                            </div>
-                            <span className="text-[9px] text-slate-400 font-semibold uppercase tracking-wide block mt-0.5">
-                              Meta: <span className="text-slate-500 font-bold font-mono">{formatCurrency(metaVal)}</span>
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="text-right shrink-0">
-                          <span className="text-xs font-black text-slate-900 block font-mono">
-                            {formatCurrency(vendasVal)}
-                          </span>
-                          <span className={`text-[9.5px] font-black ${isMet ? 'text-emerald-600' : 'text-slate-400'} font-mono block`}>
-                            {percentMeta.toFixed(0)}% batido
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Compact Split info and Progress bar */}
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between text-[8px] font-bold uppercase tracking-wider text-slate-400">
-                          <span className="flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-indigo-600" />
-                            <span className={`font-mono text-slate-600 ${crediarioFocoAlcancado && hasVendas ? 'text-indigo-600 font-black' : ''}`}>
-                              Crediário: {pctCrediario.toFixed(0)}%
-                            </span>
-                            {crediarioFocoAlcancado && hasVendas && (
-                              <span className="text-[8px] text-indigo-500 shrink-0">🎯</span>
-                            )}
-                          </span>
-                          
-                          <span className="flex items-center gap-1">
-                            <span className={`font-mono text-slate-500 ${!crediarioFocoAlcancado && hasVendas ? 'text-amber-500 font-black' : ''}`}>
-                              À Vista: {pctAVista.toFixed(0)}%
-                            </span>
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                          </span>
-                        </div>
-
-                        {/* Combined progress bar showing split of realized meta */}
-                        <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden flex">
-                          {hasVendas ? (
-                            <>
-                              <div 
-                                className="h-full bg-indigo-600 transition-all duration-500"
-                                style={{ width: `${displayPercent * (pctCrediario / 100)}%` }}
-                              />
-                              <div 
-                                className="h-full bg-amber-400 transition-all duration-500"
-                                style={{ width: `${displayPercent * (pctAVista / 100)}%` }}
-                              />
-                            </>
-                          ) : (
-                            <div className="w-full h-full bg-slate-100" />
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-
-          <div className="mt-4 pt-4 border-t border-slate-100 flex flex-col sm:flex-row gap-4 items-center justify-between">
-            <p className="text-[11px] text-slate-400 font-medium text-center sm:text-left leading-relaxed">
-              Deseja modificar as metas individuais de seus colaboradores ou adicionar uma nova venda diária?
-            </p>
-            <button 
-              onClick={() => onNavigateToTab('vendedores')}
-              className="w-full sm:w-auto px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black rounded-xl shadow-xs hover:shadow-md transition-all cursor-pointer flex items-center justify-center gap-1 shrink-0"
-            >
-              Acessar Colaboradores
-              <ArrowUpRight className="w-4 h-4" />
-            </button>
-          </div>
+        {/* Left 2 Cols: Dedicated Seller Ranking */}
+        <div className="lg:col-span-2">
+          <SellerRanking 
+            vendedores={vendedores}
+            metas={metas}
+            recebimentos={recebimentos}
+            mesSelecionado={mesSelecionado}
+            diasUteis={workingDaysAnalysis.diasUteisAtuais}
+            onNavigateToSellers={() => onNavigateToTab('vendedores')}
+          />
         </div>
 
-        {/* Channels & Payment Methods Share + Alertas Stack */}
+        {/* Right 1 Col: Channels & Payment Methods Share + Alertas Stack */}
         <div className="flex flex-col gap-6">
 
           {/* Dynamic circular-ring style Goal Achievement Gauge */}

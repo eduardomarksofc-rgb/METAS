@@ -497,24 +497,25 @@ export default function GerenteMais({
       </div>
 
       {/* The Three Core Goals Comparison */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {/* The Three Core Goals Comparison */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         
         {/* CARD 1: GENERAL SALES */}
-        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5 flex flex-col justify-between relative overflow-hidden">
+        <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-6 shadow-xs space-y-4 flex flex-col justify-between relative overflow-hidden">
           <div className="absolute top-0 right-0 w-24 h-24 bg-blue-500/5 rounded-full blur-xl pointer-events-none" />
           
           <div className="space-y-4">
-            <div className="flex justify-between items-start">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+            <div className="flex justify-between items-start gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                   <TrendingUp className="w-5 h-5 stroke-[2.5px]" />
                 </div>
-                <div>
-                  <h3 className="text-sm font-black text-slate-800">1. Vendas Gerais</h3>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Faturamento de Meta</p>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-black text-slate-800 tracking-tight">1. Vendas Gerais</h3>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Faturamento Total</p>
                 </div>
               </div>
-              <span className={`text-[10px] font-black px-2 py-0.5 rounded-md ${
+              <span className={`text-[10px] font-black px-2 py-0.5 rounded-md shrink-0 ${
                 finalValues.vendasPct >= 100 
                   ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' 
                   : 'bg-blue-50 text-blue-600 border border-blue-100'
@@ -524,16 +525,16 @@ export default function GerenteMais({
             </div>
 
             {/* Target vs Actual Display */}
-            <div className="grid grid-cols-2 gap-4 pt-2">
-              <div>
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <div className="min-w-0">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Meta Estipulada</span>
-                <span className="text-lg font-black text-slate-800 tracking-tight mt-0.5 block">
+                <span className="text-base sm:text-lg font-black text-slate-800 tracking-tight mt-0.5 block font-mono truncate">
                   {formatCurrency(finalValues.vendasMeta)}
                 </span>
               </div>
-              <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Faturamento Realizado</span>
-                <span className="text-lg font-black text-slate-800 tracking-tight mt-0.5 block">
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Realizado</span>
+                <span className="text-base sm:text-lg font-black text-slate-800 tracking-tight mt-0.5 block font-mono truncate">
                   {formatCurrency(finalValues.vendasRealizado)}
                 </span>
               </div>
@@ -549,65 +550,43 @@ export default function GerenteMais({
               </div>
               <div className="flex justify-between text-[9px] text-slate-400 font-extrabold">
                 <span>0%</span>
-                <span>Faturamento Acumulado</span>
+                <span>Faltam {formatCurrency(metaFaturamentoFaltante)}</span>
                 <span>100%</span>
-              </div>
-            </div>
-
-            {/* Meta Diária Restante e Planejamento */}
-            <div className="bg-slate-50 border border-slate-100 rounded-2xl p-3 flex justify-between items-center text-[11px] mt-2 shadow-2xs">
-              <div className="space-y-0.5">
-                <span className="text-slate-400 font-bold uppercase text-[9px] block">Meta Diária Necessária</span>
-                {metaDiariaNecessaria > 0 ? (
-                  <span className="font-extrabold text-blue-600 block">
-                    {formatCurrency(metaDiariaNecessaria)}/dia
-                  </span>
-                ) : (
-                  <span className="font-extrabold text-emerald-600 block flex items-center gap-0.5">
-                    <CheckCircle2 className="w-3 h-3 text-emerald-500 animate-pulse" /> Meta Batida! 🎉
-                  </span>
-                )}
-              </div>
-              <div className="text-right space-y-0.5">
-                <span className="text-slate-400 font-bold uppercase text-[9px] block">Dias Restantes</span>
-                <span className="font-extrabold text-slate-700 block">
-                  {diasRestantes.length} / {diasUteisAtuais.length} dias
-                </span>
               </div>
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-100 text-[10px] text-slate-500 flex items-center gap-1.5">
+          <div className="pt-3 border-t border-slate-100 text-[10px] text-slate-500 flex items-center gap-1.5 min-w-0">
             {(currentMetaGeral.vendasRealizadoOverride !== undefined && currentMetaGeral.vendasRealizadoOverride !== null) ? (
               <>
-                <Lock className="w-3.5 h-3.5 text-amber-500" />
-                <span className="font-bold text-amber-600">Faturamento lançado manualmente</span>
+                <Lock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <span className="font-bold text-amber-600 truncate">Lançado manualmente</span>
               </>
             ) : (
               <>
                 <RefreshCw className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                <span>Calculado das vendas dos vendedores (soma: {formatCurrency(calculatedRealized.vendas)})</span>
+                <span className="truncate">Soma equipe: {formatCurrency(calculatedRealized.vendas)}</span>
               </>
             )}
           </div>
         </div>
 
         {/* CARD 2: DOUBLE SALES / DUPLICATAS */}
-        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5 flex flex-col justify-between relative overflow-hidden">
+        <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-6 shadow-xs space-y-4 flex flex-col justify-between relative overflow-hidden">
           <div className="absolute top-0 right-0 w-24 h-24 bg-indigo-500/5 rounded-full blur-xl pointer-events-none" />
           
           <div className="space-y-4">
-            <div className="flex justify-between items-start">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <div className="flex justify-between items-start gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
                   <Layers className="w-5 h-5 stroke-[2.5px]" />
                 </div>
-                <div>
-                  <h3 className="text-sm font-black text-slate-800">2. Vendas em Duplicata</h3>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Metas de Parcelados</p>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-black text-slate-800 tracking-tight">2. Crediário (Duplicatas)</h3>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Vendas Parceladas</p>
                 </div>
               </div>
-              <span className={`text-[10px] font-black px-2 py-0.5 rounded-md ${
+              <span className={`text-[10px] font-black px-2 py-0.5 rounded-md shrink-0 ${
                 finalValues.duplicatasPct >= 100 
                   ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' 
                   : 'bg-indigo-50 text-indigo-600 border border-indigo-100'
@@ -617,16 +596,16 @@ export default function GerenteMais({
             </div>
 
             {/* Target vs Actual Display */}
-            <div className="grid grid-cols-2 gap-4 pt-2">
-              <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Meta Estipulada</span>
-                <span className="text-lg font-black text-slate-800 tracking-tight mt-0.5 block">
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Meta Crediário</span>
+                <span className="text-base sm:text-lg font-black text-slate-800 tracking-tight mt-0.5 block font-mono truncate">
                   {formatCurrency(finalValues.duplicatasMeta)}
                 </span>
               </div>
-              <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Realizado Duplicatas</span>
-                <span className="text-lg font-black text-slate-800 tracking-tight mt-0.5 block">
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Realizado</span>
+                <span className="text-base sm:text-lg font-black text-slate-800 tracking-tight mt-0.5 block font-mono truncate">
                   {formatCurrency(finalValues.duplicatasRealizado)}
                 </span>
               </div>
@@ -646,61 +625,39 @@ export default function GerenteMais({
                 <span>100%</span>
               </div>
             </div>
-
-            {/* Meta Diária Restante e Planejamento */}
-            <div className="bg-slate-50 border border-slate-100 rounded-2xl p-3 flex justify-between items-center text-[11px] mt-2 shadow-2xs">
-              <div className="space-y-0.5">
-                <span className="text-slate-400 font-bold uppercase text-[9px] block">Meta Diária Necessária</span>
-                {metaDiariaDuplicatasNecessaria > 0 ? (
-                  <span className="font-extrabold text-indigo-600 block">
-                    {formatCurrency(metaDiariaDuplicatasNecessaria)}/dia
-                  </span>
-                ) : (
-                  <span className="font-extrabold text-emerald-600 block flex items-center gap-0.5">
-                    <CheckCircle2 className="w-3 h-3 text-emerald-500 animate-pulse" /> Meta Batida! 🎉
-                  </span>
-                )}
-              </div>
-              <div className="text-right space-y-0.5">
-                <span className="text-slate-400 font-bold uppercase text-[9px] block">Dias Restantes</span>
-                <span className="font-extrabold text-slate-700 block">
-                  {diasRestantes.length} / {diasUteisAtuais.length} dias
-                </span>
-              </div>
-            </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-100 text-[10px] text-slate-500 flex items-center gap-1.5">
+          <div className="pt-3 border-t border-slate-100 text-[10px] text-slate-500 flex items-center gap-1.5 min-w-0">
             {(currentMetaGeral.duplicatasRealizadoOverride !== undefined && currentMetaGeral.duplicatasRealizadoOverride !== null) ? (
               <>
-                <Lock className="w-3.5 h-3.5 text-amber-500" />
-                <span className="font-bold text-amber-600">Lançado manualmente</span>
+                <Lock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <span className="font-bold text-amber-600 truncate">Lançado manualmente</span>
               </>
             ) : (
               <>
                 <RefreshCw className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                <span>Vinculado ao Crediário dos vendedores (soma: {formatCurrency(calculatedRealized.duplicatas)})</span>
+                <span className="truncate">Soma crediário equipe: {formatCurrency(calculatedRealized.duplicatas)}</span>
               </>
             )}
           </div>
         </div>
 
         {/* CARD 3: RECEIPTS */}
-        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5 flex flex-col justify-between relative overflow-hidden">
+        <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-6 shadow-xs space-y-4 flex flex-col justify-between relative overflow-hidden">
           <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/5 rounded-full blur-xl pointer-events-none" />
           
           <div className="space-y-4">
-            <div className="flex justify-between items-start">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <div className="flex justify-between items-start gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                   <DollarSign className="w-5 h-5 stroke-[2.5px]" />
                 </div>
-                <div>
-                  <h3 className="text-sm font-black text-slate-800">3. Recebimentos</h3>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-black text-slate-800 tracking-tight">3. Recebimentos</h3>
                   <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Liquidez de Caixa</p>
                 </div>
               </div>
-              <span className={`text-[10px] font-black px-2 py-0.5 rounded-md ${
+              <span className={`text-[10px] font-black px-2 py-0.5 rounded-md shrink-0 ${
                 finalValues.recebimentosPct >= 100 
                   ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' 
                   : 'bg-emerald-50 text-emerald-600 border border-emerald-100'
@@ -710,16 +667,16 @@ export default function GerenteMais({
             </div>
 
             {/* Target vs Actual Display */}
-            <div className="grid grid-cols-2 gap-4 pt-2">
-              <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Meta Estipulada</span>
-                <span className="text-lg font-black text-slate-800 tracking-tight mt-0.5 block">
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Meta Recebimento</span>
+                <span className="text-base sm:text-lg font-black text-slate-800 tracking-tight mt-0.5 block font-mono truncate">
                   {formatCurrency(finalValues.recebimentosMeta)}
                 </span>
               </div>
-              <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Valor Recebido</span>
-                <span className="text-lg font-black text-slate-800 tracking-tight mt-0.5 block">
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Recebido</span>
+                <span className="text-base sm:text-lg font-black text-slate-800 tracking-tight mt-0.5 block font-mono truncate">
                   {formatCurrency(finalValues.recebimentosRealizado)}
                 </span>
               </div>
@@ -733,62 +690,40 @@ export default function GerenteMais({
                   style={{ width: `${Math.min(finalValues.recebimentosPct, 100)}%` }}
                 />
               </div>
-              <div className="flex justify-between text-[9px] text-slate-400 font-extrabold pb-2">
+              <div className="flex justify-between text-[9px] text-slate-400 font-extrabold pb-1">
                 <span>0%</span>
-                <span>Caixa Líquido Recebido</span>
+                <span>Caixa Líquido</span>
                 <span>100%</span>
               </div>
             </div>
 
-            {/* Meta Diária Restante e Planejamento */}
-            <div className="bg-slate-50 border border-slate-100 rounded-2xl p-3 flex justify-between items-center text-[11px] shadow-2xs">
-              <div className="space-y-0.5">
-                <span className="text-slate-400 font-bold uppercase text-[9px] block">Meta Diária Necessária</span>
-                {metaDiariaRecebimentosNecessaria > 0 ? (
-                  <span className="font-extrabold text-emerald-600 block">
-                    {formatCurrency(metaDiariaRecebimentosNecessaria)}/dia
-                  </span>
-                ) : (
-                  <span className="font-extrabold text-emerald-600 block flex items-center gap-0.5">
-                    <CheckCircle2 className="w-3 h-3 text-emerald-500 animate-pulse" /> Meta Batida! 🎉
-                  </span>
-                )}
-              </div>
-              <div className="text-right space-y-0.5">
-                <span className="text-slate-400 font-bold uppercase text-[9px] block">Dias Restantes</span>
-                <span className="font-extrabold text-slate-700 block">
-                  {diasRestantes.length} / {diasUteisAtuais.length} dias
-                </span>
-              </div>
-            </div>
-
             {/* Salary Simulation (0.34% commission on receipts) */}
-            <div className="bg-emerald-50/60 border border-emerald-100 p-3 rounded-2xl space-y-1.5 shadow-2xs">
+            <div className="bg-emerald-50/60 border border-emerald-100 p-2.5 rounded-2xl space-y-1 shadow-2xs">
               <div className="flex justify-between items-center text-[9px] font-black uppercase tracking-wider text-slate-500">
-                <span>Simulação Salarial</span>
-                <span className="text-[9px] bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-md font-black">
-                  +0.34% Comissão
+                <span>Comissão Gerencial</span>
+                <span className="text-[8.5px] bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded-md font-black">
+                  0.34%
                 </span>
               </div>
               <div className="flex justify-between items-baseline gap-2 pt-0.5">
-                <span className="text-[10px] text-slate-500 font-extrabold uppercase">Minha Comissão:</span>
-                <span className="text-base font-black text-emerald-600 font-mono">
+                <span className="text-[9.5px] text-slate-500 font-extrabold uppercase">Comissão:</span>
+                <span className="text-sm font-black text-emerald-600 font-mono">
                   {formatCurrency(finalValues.recebimentosRealizado * 0.0034)}
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-100 text-[10px] text-slate-500 flex items-center gap-1.5">
+          <div className="pt-3 border-t border-slate-100 text-[10px] text-slate-500 flex items-center gap-1.5 min-w-0">
             {(currentMetaGeral.recebimentosRealizadoOverride !== undefined && currentMetaGeral.recebimentosRealizadoOverride !== null) ? (
               <>
-                <Lock className="w-3.5 h-3.5 text-amber-500" />
-                <span className="font-bold text-amber-600">Lançado manualmente</span>
+                <Lock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <span className="font-bold text-amber-600 truncate">Lançado manualmente</span>
               </>
             ) : (
               <>
                 <RefreshCw className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                <span>Sincronizado de Lançamentos de Recebidos (soma: {formatCurrency(calculatedRealized.recebimentos)})</span>
+                <span className="truncate">Soma recebidos: {formatCurrency(calculatedRealized.recebimentos)}</span>
               </>
             )}
           </div>
