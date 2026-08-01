@@ -43,6 +43,7 @@ interface DashboardOverviewProps {
   setMesSelecionado: (mes: string) => void;
   onNavigateToTab: (tab: string) => void;
   onAddMonth?: (mes: string) => void;
+  isMonthClosed?: boolean;
 }
 
 export default function DashboardOverview({
@@ -53,7 +54,8 @@ export default function DashboardOverview({
   mesSelecionado,
   setMesSelecionado,
   onNavigateToTab,
-  onAddMonth
+  onAddMonth,
+  isMonthClosed
 }: DashboardOverviewProps) {
   
   // Local state for Month Creation Modal
@@ -413,11 +415,18 @@ export default function DashboardOverview({
       {/* iOS Inspired Glassmorphic Header */}
       <div id="ios-header-card" className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-[32px] border border-slate-200 shadow-sm flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 sm:gap-6 relative overflow-hidden">
         <div className="space-y-1 sm:space-y-2 min-w-0">
-          <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-            Metas de Performance
-          </h2>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+              Metas de Performance
+            </h2>
+            {isMonthClosed && (
+              <span className="px-2.5 py-0.5 bg-amber-500/15 border border-amber-500/30 text-amber-800 text-[10px] font-black uppercase tracking-wider rounded-full flex items-center gap-1 shrink-0">
+                🔒 Mês Encerrado
+              </span>
+            )}
+          </div>
           <p className="text-slate-500 text-[10px] sm:text-xs font-bold uppercase tracking-widest truncate">
-            Acompanhamento em tempo real • <span className="text-indigo-600 font-black">{formatMonthFull(mesSelecionado)}</span>
+            {isMonthClosed ? 'Dados Congelados' : 'Acompanhamento em tempo real'} • <span className="text-indigo-600 font-black">{formatMonthFull(mesSelecionado)}</span>
           </p>
         </div>
 

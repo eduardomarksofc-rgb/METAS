@@ -51,6 +51,7 @@ export interface MetaGeral {
   entradasCaixaRealizado?: number; // Manual entry for cash entries
   recebimentosCartaoRealizado?: number; // Manual entry for card receipts
   diasUteis?: string[]; // Array of YYYY-MM-DD strings representing working days
+  isEncerrado?: boolean; // True when manager closes/locks the month
 }
 
 

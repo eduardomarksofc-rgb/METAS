@@ -45,6 +45,7 @@ interface GerenteMaisProps {
   onDeleteRecebimento: (id: string) => void;
   mesSelecionado: string;
   setMesSelecionado: (mes: string) => void;
+  isMonthClosed?: boolean;
 }
 
 export default function GerenteMais({
@@ -57,11 +58,13 @@ export default function GerenteMais({
   onEditRecebimento,
   onDeleteRecebimento,
   mesSelecionado,
-  setMesSelecionado
+  setMesSelecionado,
+  isMonthClosed
 }: GerenteMaisProps) {
   
   // States for Editing
   const [isEditing, setIsEditing] = useState(false);
+  const [showLockConfirmModal, setShowLockConfirmModal] = useState(false);
   
   // Form values
   const [editVendasMeta, setEditVendasMeta] = useState('');
@@ -289,7 +292,21 @@ export default function GerenteMais({
     return `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
   };
 
+  const handleConfirmToggleLock = () => {
+    const nextIsEncerrado = !currentMetaGeral.isEncerrado;
+    onSetMetaGeral({
+      ...currentMetaGeral,
+      isEncerrado: nextIsEncerrado
+    });
+    setShowLockConfirmModal(false);
+  };
+
   const toggleWorkingDay = (dayNum: number) => {
+    if (currentMetaGeral.isEncerrado) {
+      alert('Este mês está encerrado. Reabra o mês para alterar os dias úteis.');
+      return;
+    }
+
     const [yearStr, monthStr] = mesSelecionado.split('-');
     const dayStr = String(dayNum).padStart(2, '0');
     const dateKey = `${yearStr}-${monthStr}-${dayStr}`;
@@ -309,6 +326,11 @@ export default function GerenteMais({
 
   // Enter edit mode & prefill values
   const handleStartEdit = () => {
+    if (currentMetaGeral.isEncerrado) {
+      alert('Este mês está encerrado. Reabra o mês para configurar as metas.');
+      return;
+    }
+
     setEditVendasMeta(currentMetaGeral.vendasMeta?.toString() || '0');
     setEditDuplicatasMeta(currentMetaGeral.duplicatasMeta?.toString() || '0');
     setEditRecebimentosMeta(currentMetaGeral.recebimentosMeta?.toString() || '0');
@@ -342,6 +364,11 @@ export default function GerenteMais({
 
   // Save changes
   const handleSave = () => {
+    if (currentMetaGeral.isEncerrado) {
+      alert('Este mês está encerrado. Reabra o mês para salvar alterações.');
+      return;
+    }
+
     const vMeta = parseFloat(editVendasMeta) || 0;
     const dMeta = parseFloat(editDuplicatasMeta) || 0;
     const rMeta = parseFloat(editRecebimentosMeta) || 0;
@@ -351,6 +378,7 @@ export default function GerenteMais({
     const rOverride = useRecebimentosOverride ? (parseFloat(editRecebimentosOverride) || 0) : undefined;
 
     onSetMetaGeral({
+      ...currentMetaGeral,
       mes: mesSelecionado,
       vendasMeta: vMeta,
       vendasRealizadoOverride: vOverride,
@@ -365,6 +393,11 @@ export default function GerenteMais({
 
   // Handler for saving quick manual entries of Caixa & Cartão
   const handleSaveCaixaCartao = () => {
+    if (currentMetaGeral.isEncerrado) {
+      alert('Este mês está encerrado. Reabra o mês para salvar entradas de caixa e cartão.');
+      return;
+    }
+
     const caixaVal = parseFloat(entradasCaixaInput) || 0;
     const cartaoVal = parseFloat(recebimentosCartaoInput) || 0;
 
@@ -492,6 +525,62 @@ export default function GerenteMais({
           >
             <Edit3 className="w-3.5 h-3.5 stroke-[2.5px]" />
             <span>Configurar Metas</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Month Closure Control & Lock Status Card */}
+      <div className={`p-5 sm:p-6 rounded-3xl border transition-all shadow-sm ${
+        currentMetaGeral.isEncerrado 
+          ? 'bg-gradient-to-r from-amber-500/15 via-amber-500/5 to-slate-900 border-amber-500/30 text-white' 
+          : 'bg-white border-slate-200 text-slate-800'
+      }`}>
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className={`p-3 rounded-2xl shrink-0 ${
+              currentMetaGeral.isEncerrado 
+                ? 'bg-amber-500 text-slate-950 font-black shadow-md shadow-amber-500/20' 
+                : 'bg-emerald-50 text-emerald-600 border border-emerald-100'
+            }`}>
+              {currentMetaGeral.isEncerrado ? <Lock className="w-5 h-5 stroke-[2.5px]" /> : <CheckCircle2 className="w-5 h-5 stroke-[2.5px]" />}
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-base font-black tracking-tight">
+                  Status Comercial: <span className={currentMetaGeral.isEncerrado ? 'text-amber-400 font-black' : 'text-emerald-600 font-black'}>
+                    {currentMetaGeral.isEncerrado ? '🔒 Mês Encerrado & Protegido' : '🟢 Mês Aberto para Lançamentos'}
+                  </span>
+                </h3>
+              </div>
+              <p className={`text-xs font-medium mt-0.5 ${currentMetaGeral.isEncerrado ? 'text-amber-200/80' : 'text-slate-500'}`}>
+                {currentMetaGeral.isEncerrado 
+                  ? `Os dados do mês de ${formatMonthFull(mesSelecionado)} estão oficialmente congelados. Lançamentos e edições estão bloqueados.`
+                  : `Mês comercial de ${formatMonthFull(mesSelecionado)} ativo. Quando concluir todos os lançamentos do mês, clique ao lado para encerrar e travar alterações.`
+                }
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowLockConfirmModal(true)}
+            className={`px-5 py-3 rounded-2xl font-black text-xs flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shrink-0 w-full sm:w-auto shadow-md ${
+              currentMetaGeral.isEncerrado
+                ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-amber-500/20'
+                : 'bg-slate-900 hover:bg-slate-800 text-white shadow-slate-900/10'
+            }`}
+          >
+            {currentMetaGeral.isEncerrado ? (
+              <>
+                <RefreshCw className="w-4 h-4 stroke-[2.5px]" />
+                <span>Reabrir Mês para Edição</span>
+              </>
+            ) : (
+              <>
+                <Lock className="w-4 h-4 stroke-[2.5px]" />
+                <span>Encerrar o Mês</span>
+              </>
+            )}
           </button>
         </div>
       </div>
@@ -1332,6 +1421,83 @@ export default function GerenteMais({
                 </button>
               </div>
 
+            </motion.div>
+          </div>
+        )}
+
+        {/* Modal de Confirmação de Encerramento / Reabertura do Mês */}
+        {showLockConfirmModal && (
+          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              className="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden"
+            >
+              <div className="p-6 space-y-5">
+                <div className="flex justify-between items-start">
+                  <div className={`p-3 rounded-2xl ${
+                    currentMetaGeral.isEncerrado 
+                      ? 'bg-blue-50 text-blue-600' 
+                      : 'bg-amber-50 text-amber-600'
+                  }`}>
+                    {currentMetaGeral.isEncerrado ? <RefreshCw className="w-6 h-6 stroke-[2.5px]" /> : <Lock className="w-6 h-6 stroke-[2.5px]" />}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowLockConfirmModal(false)}
+                    className="p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="space-y-2">
+                  <h3 className="text-lg font-black text-slate-900 tracking-tight">
+                    {currentMetaGeral.isEncerrado
+                      ? `Reabrir Mês de ${formatMonthFull(mesSelecionado)}?`
+                      : `Encerrar Mês de ${formatMonthFull(mesSelecionado)}?`
+                    }
+                  </h3>
+                  <p className="text-xs text-slate-500 leading-relaxed font-medium">
+                    {currentMetaGeral.isEncerrado
+                      ? `Ao reabrir o mês, você e sua equipe poderão realizar edições, incluir novos faturamentos e alterar as metas deste período.`
+                      : `Ao encerrar o mês comercial, todos os lançamentos de faturamento, vendas e metas do mês de ${formatMonthFull(mesSelecionado)} serão congelados, prevenindo alterações acidentais.`
+                    }
+                  </p>
+                </div>
+
+                <div className="pt-2 flex items-center justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowLockConfirmModal(false)}
+                    className="px-4 py-2.5 rounded-xl font-bold text-xs text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-all cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleConfirmToggleLock}
+                    className={`px-5 py-2.5 rounded-xl font-black text-xs text-white shadow-md transition-all active:scale-95 cursor-pointer flex items-center gap-2 ${
+                      currentMetaGeral.isEncerrado
+                        ? 'bg-indigo-600 hover:bg-indigo-500 shadow-indigo-600/20'
+                        : 'bg-amber-600 hover:bg-amber-500 shadow-amber-600/20'
+                    }`}
+                  >
+                    {currentMetaGeral.isEncerrado ? (
+                      <>
+                        <RefreshCw className="w-4 h-4" />
+                        <span>Sim, Reabrir Mês</span>
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="w-4 h-4" />
+                        <span>Sim, Encerrar Mês</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
             </motion.div>
           </div>
         )}

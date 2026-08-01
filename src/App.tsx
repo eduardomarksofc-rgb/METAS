@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Vendedor, Recebimento, Meta, MetaGeral } from './types';
 import { 
   INITIAL_VENDEDORES, 
@@ -462,6 +462,12 @@ export default function App() {
     }
   };
 
+  // Check if current month is locked/closed by manager
+  const isMonthClosed = useMemo(() => {
+    const mg = metasGerais.find(item => item.mes === mesSelecionado);
+    return !!mg?.isEncerrado;
+  }, [metasGerais, mesSelecionado]);
+
   // Render components according to active tab
   const renderTabContent = () => {
     switch (activeTab) {
@@ -476,6 +482,7 @@ export default function App() {
             setMesSelecionado={setMesSelecionado}
             onNavigateToTab={setActiveTab}
             onAddMonth={handleAddMonth}
+            isMonthClosed={isMonthClosed}
           />
         );
       case 'vendedores':
@@ -488,6 +495,7 @@ export default function App() {
             onDeleteVendedor={handleDeleteVendedor}
             onSetMeta={handleSetMeta}
             mesSelecionado={mesSelecionado}
+            isMonthClosed={isMonthClosed}
           />
         );
       case 'gerente-mais':
@@ -503,6 +511,7 @@ export default function App() {
             onDeleteRecebimento={handleDeleteRecebimento}
             mesSelecionado={mesSelecionado}
             setMesSelecionado={setMesSelecionado}
+            isMonthClosed={isMonthClosed}
           />
         );
       default:

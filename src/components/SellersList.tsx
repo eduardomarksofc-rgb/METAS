@@ -29,7 +29,8 @@ import {
   Award,
   Flame,
   Zap,
-  MessageSquare
+  MessageSquare,
+  Lock
 } from 'lucide-react';
 
 interface SellersListProps {
@@ -40,6 +41,7 @@ interface SellersListProps {
   onDeleteVendedor: (id: string | string[]) => void;
   onSetMeta: (vendedorId: string, mes: string, valorMeta: number, valorRealizado: number, valorAVista: number, valorCrediario: number) => void;
   mesSelecionado: string;
+  isMonthClosed?: boolean;
 }
 
 const PRESET_COLORS = [
@@ -103,7 +105,8 @@ export default function SellersList({
   onEditVendedor,
   onDeleteVendedor,
   onSetMeta,
-  mesSelecionado
+  mesSelecionado,
+  isMonthClosed
 }: SellersListProps) {
   
   // State for tracking inline delete confirmation
@@ -173,6 +176,11 @@ export default function SellersList({
   };
 
   const handleOpenMetaForm = (vendedorId: string) => {
+    if (isMonthClosed) {
+      alert('🔒 Mês Encerrado: Este mês foi encerrado pelo gerente. Para alterar metas ou valores, reabra o mês no Gerente +.');
+      return;
+    }
+
     const v = vendedores.find(v => v.id === vendedorId);
     if (!v) return;
 
@@ -188,6 +196,11 @@ export default function SellersList({
   };
 
   const handleOpenQuickAdd = (vendedorId: string, nomeVendedor: string, corVendedor: string) => {
+    if (isMonthClosed) {
+      alert('🔒 Mês Encerrado: Este mês foi encerrado pelo gerente. Para registrar novos lançamentos, reabra o mês no Gerente +.');
+      return;
+    }
+
     setValorAVistaLancamento('');
     setValorCrediarioLancamento('');
     
@@ -423,6 +436,24 @@ export default function SellersList({
   return (
     <div className="space-y-6">
       
+      {/* Lock Banner if month is closed */}
+      {isMonthClosed && (
+        <div className="bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-slate-900/90 border border-amber-500/30 p-4 rounded-2xl flex items-center justify-between gap-3 text-amber-900 shadow-xs">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-amber-500 text-slate-950 font-black shrink-0">
+              <Lock className="w-4 h-4 stroke-[2.5px]" />
+            </div>
+            <div>
+              <span className="text-xs font-black text-amber-900 block">Mês Comercial Encerrado ({formatMonthFull(mesSelecionado)})</span>
+              <span className="text-[11px] font-medium text-amber-800/80 block">As metas e lançamentos de vendas deste mês estão travados contra alterações.</span>
+            </div>
+          </div>
+          <span className="hidden sm:inline-flex px-3 py-1 bg-amber-500/20 text-amber-900 border border-amber-500/30 text-[10px] font-black rounded-full uppercase tracking-wider whitespace-nowrap">
+            Modo Leitura
+          </span>
+        </div>
+      )}
+
       {/* iOS Inspired Glass header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
         <div className="space-y-1">
