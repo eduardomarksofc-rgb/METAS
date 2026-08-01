@@ -198,6 +198,43 @@ export default function SellerRanking({
     return { bar: 'bg-gradient-to-r from-amber-500 to-rose-400', badge: 'bg-amber-50 text-amber-700 border-amber-200' };
   };
 
+  const buildWhatsAppUrl = (item: SellerRankingItem) => {
+    const falta = Math.max(0, item.metaVal - item.vendasVal);
+    const dailyNeeded = remainingDays > 0 ? (falta / remainingDays) : 0;
+    const isGoalHit = item.percentMeta >= 100;
+
+    let msg = `📊 *RESUMO DE PERFORMANCE - ${item.vendedor.nome.toUpperCase()}*\n`;
+    msg += `🗓️ Mês: ${formatMonthFull(mesSelecionado)}\n\n`;
+    msg += `🎯 *Meta do Mês:* ${formatCurrency(item.metaVal)}\n`;
+    msg += `💰 *Vendido:* ${formatCurrency(item.vendasVal)} (${item.percentMeta.toFixed(1)}%)\n`;
+    
+    if (isGoalHit) {
+      msg += `🎉 *PARABÉNS! SUA META JÁ FOI BATIDA!* 🚀\n`;
+    } else {
+      msg += `📉 *Falta para a Meta:* ${formatCurrency(falta)}\n`;
+      if (remainingDays > 0) {
+        msg += `⚡ *Meta Diária Necessária (${remainingDays} dias restantes):* ${formatCurrency(dailyNeeded)}/dia\n`;
+      }
+    }
+
+    msg += `\n💳 *Mix de Vendas:*\n`;
+    msg += `• À Vista: ${formatCurrency(item.aVistaVal)} (${item.pctAVista.toFixed(0)}%)\n`;
+    msg += `• Crediário: ${formatCurrency(item.crediarioVal)} (${item.pctCrediario.toFixed(0)}%)\n`;
+
+    if (item.pctAVista >= 50 && (item.aVistaVal + item.crediarioVal) > 0) {
+      msg += `\n💡 *Dica:* Seu % À Vista está em ${item.pctAVista.toFixed(0)}%. Tente ofertar mais o Crediário para equilibrar seu resultado! 💪`;
+    } else {
+      msg += `\n🔥 Excelente trabalho! Boas vendas! 🚀`;
+    }
+
+    const encodedMsg = encodeURIComponent(msg);
+    const cleanPhone = item.vendedor.telefone ? item.vendedor.telefone.replace(/\D/g, '') : '';
+    if (cleanPhone) {
+      return `https://api.whatsapp.com/send?phone=55${cleanPhone}&text=${encodedMsg}`;
+    }
+    return `https://api.whatsapp.com/send?text=${encodedMsg}`;
+  };
+
   return (
     <div id="ranking-vendedores" className="bg-white rounded-[24px] sm:rounded-[28px] border border-slate-200 shadow-xs overflow-hidden p-4 sm:p-6 space-y-5">
       
@@ -361,15 +398,28 @@ export default function SellerRanking({
 
                     {/* Bottom breakdown stats */}
                     <div className="pt-3 mt-3 border-t border-slate-150/70 grid grid-cols-2 gap-2 text-[10px]">
-                      <div className="bg-slate-50 p-2 rounded-xl border border-slate-100">
-                        <span className="text-slate-400 font-extrabold block uppercase text-[8.5px]">À Vista</span>
-                        <span className="font-black text-emerald-700 font-mono">{formatCurrency(item.aVistaVal)}</span>
+                      <div className="bg-slate-50 p-2 rounded-xl border border-slate-100/80 min-w-0">
+                        <span className="text-slate-400 font-extrabold block uppercase text-[8px] sm:text-[8.5px] truncate">À Vista</span>
+                        <span className="font-black text-emerald-700 font-mono text-[10px] sm:text-xs truncate block">{formatCurrency(item.aVistaVal)}</span>
                       </div>
-                      <div className="bg-slate-50 p-2 rounded-xl border border-slate-100">
-                        <span className="text-slate-400 font-extrabold block uppercase text-[8.5px]">Crediário</span>
-                        <span className="font-black text-indigo-700 font-mono">{formatCurrency(item.crediarioVal)}</span>
+                      <div className="bg-slate-50 p-2 rounded-xl border border-slate-100/80 min-w-0">
+                        <span className="text-slate-400 font-extrabold block uppercase text-[8px] sm:text-[8.5px] truncate">Crediário</span>
+                        <span className="font-black text-indigo-700 font-mono text-[10px] sm:text-xs truncate block">{formatCurrency(item.crediarioVal)}</span>
                       </div>
                     </div>
+
+                    {/* 1-Click WhatsApp Button */}
+                    <a
+                      href={buildWhatsAppUrl(item)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="mt-3 flex items-center justify-center gap-2 py-2.5 px-3 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-black shadow-xs transition-all cursor-pointer active:scale-98 border border-emerald-400/30"
+                      title="Enviar resumo de metas e desempenho no WhatsApp do Vendedor"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5 fill-white shrink-0" />
+                      <span className="truncate">Resumo via WhatsApp</span>
+                    </a>
                   </motion.div>
                 );
               })}
@@ -424,18 +474,18 @@ export default function SellerRanking({
                         </div>
 
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             <h4 className="text-sm font-black text-slate-800 tracking-tight truncate">
                               {item.vendedor.nome}
                             </h4>
                             {isGoalHit && (
-                              <span className="bg-emerald-100 text-emerald-800 text-[9px] font-black px-1.5 py-0.5 rounded-md flex items-center gap-0.5 shrink-0">
+                              <span className="bg-emerald-100 text-emerald-800 text-[8.5px] font-black px-1.5 py-0.5 rounded-md flex items-center gap-0.5 shrink-0">
                                 <Sparkles className="w-2.5 h-2.5 text-emerald-600" /> BATIDA
                               </span>
                             )}
                             {isHighAVista && (
-                              <span className="bg-amber-100 text-amber-800 text-[8.5px] font-extrabold px-1.5 py-0.5 rounded-md flex items-center gap-0.5 shrink-0" title="À Vista elevado (>= 50%)">
-                                <AlertTriangle className="w-2.5 h-2.5 text-amber-600" /> Focar Crediário
+                              <span className="bg-amber-100 text-amber-800 text-[8px] font-extrabold px-1.5 py-0.5 rounded-md flex items-center gap-0.5 shrink-0" title="À Vista elevado (>= 50%)">
+                                <AlertTriangle className="w-2.5 h-2.5 text-amber-600" /> Crediário
                               </span>
                             )}
                           </div>
@@ -470,13 +520,13 @@ export default function SellerRanking({
 
                       {/* Right: Mobile % badge & Expand Chevron */}
                       <div className="flex items-center gap-2 shrink-0">
-                        <div className={`sm:hidden px-2 py-0.5 rounded-lg text-xs font-black font-mono border ${getProgressColor(item.percentMeta).badge}`}>
+                        <div className={`px-2.5 py-1 rounded-xl text-xs font-black font-mono border ${getProgressColor(item.percentMeta).badge}`}>
                           {item.percentMeta.toFixed(0)}%
                         </div>
 
-                        <button className="p-1 text-slate-400 hover:text-slate-700 rounded-lg transition-colors">
+                        <div className="p-1 text-slate-400 group-hover:text-slate-700 rounded-lg transition-colors">
                           {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                        </button>
+                        </div>
                       </div>
                     </div>
 
@@ -504,67 +554,80 @@ export default function SellerRanking({
                           transition={{ duration: 0.2 }}
                           className="border-t border-slate-100 bg-slate-50/60 p-4 space-y-4"
                         >
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                            <div className="bg-white p-3 rounded-xl border border-slate-200/60 shadow-2xs">
-                              <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wider block">Realizado Mês</span>
-                              <p className="text-sm font-black text-indigo-600 font-mono mt-0.5">
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                            <div className="bg-white p-2.5 sm:p-3 rounded-xl border border-slate-200/60 shadow-2xs min-w-0">
+                              <span className="text-[8.5px] sm:text-[9px] font-extrabold text-slate-400 uppercase tracking-wider block truncate">Realizado Mês</span>
+                              <p className="text-xs sm:text-sm font-black text-indigo-600 font-mono mt-0.5 truncate">
                                 {formatCurrency(item.vendasVal)}
                               </p>
                             </div>
 
-                            <div className="bg-white p-3 rounded-xl border border-slate-200/60 shadow-2xs">
-                              <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wider block">Meta Prevista</span>
-                              <p className="text-sm font-black text-slate-800 font-mono mt-0.5">
+                            <div className="bg-white p-2.5 sm:p-3 rounded-xl border border-slate-200/60 shadow-2xs min-w-0">
+                              <span className="text-[8.5px] sm:text-[9px] font-extrabold text-slate-400 uppercase tracking-wider block truncate">Meta Prevista</span>
+                              <p className="text-xs sm:text-sm font-black text-slate-800 font-mono mt-0.5 truncate">
                                 {formatCurrency(item.metaVal)}
                               </p>
                             </div>
 
-                            <div className="bg-white p-3 rounded-xl border border-slate-200/60 shadow-2xs">
-                              <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wider block">Falta para a Meta</span>
-                              <p className="text-sm font-black text-rose-600 font-mono mt-0.5">
+                            <div className="bg-white p-2.5 sm:p-3 rounded-xl border border-slate-200/60 shadow-2xs min-w-0">
+                              <span className="text-[8.5px] sm:text-[9px] font-extrabold text-slate-400 uppercase tracking-wider block truncate">Falta para a Meta</span>
+                              <p className="text-xs sm:text-sm font-black text-rose-600 font-mono mt-0.5 truncate">
                                 {faltaVal > 0 ? formatCurrency(faltaVal) : 'Meta Concluída! 🎉'}
                               </p>
                             </div>
 
-                            <div className="bg-white p-3 rounded-xl border border-slate-200/60 shadow-2xs">
-                              <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wider block">Meta Diária Restante</span>
-                              <p className="text-sm font-black text-amber-600 font-mono mt-0.5">
+                            <div className="bg-white p-2.5 sm:p-3 rounded-xl border border-slate-200/60 shadow-2xs min-w-0">
+                              <span className="text-[8.5px] sm:text-[9px] font-extrabold text-slate-400 uppercase tracking-wider block truncate">Meta Diária Restante</span>
+                              <p className="text-xs sm:text-sm font-black text-amber-600 font-mono mt-0.5 truncate">
                                 {dailyNeeded > 0 ? `${formatCurrency(dailyNeeded)}/dia` : 'R$ 0,00'}
                               </p>
                             </div>
                           </div>
 
                           {/* Payment Mix Breakdown */}
-                          <div className="bg-white p-3.5 rounded-xl border border-slate-200/60 space-y-2">
-                            <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-wider">
-                              <span className="text-slate-500">Mix de Vendas (À Vista vs Crediário)</span>
-                              <span className="text-indigo-600 font-bold">Ideal 50% / 50%</span>
+                          <div className="bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200/60 space-y-2">
+                            <div className="flex justify-between items-center text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider gap-2">
+                              <span className="text-slate-500 truncate">Mix de Vendas (À Vista vs Crediário)</span>
+                              <span className="text-indigo-600 font-bold shrink-0">Ideal 50% / 50%</span>
                             </div>
 
-                            <div className="grid grid-cols-2 gap-3 text-xs">
-                              <div className="flex items-center justify-between p-2 rounded-lg bg-emerald-50/50 border border-emerald-100">
-                                <span className="font-bold text-emerald-800 text-[11px]">À Vista:</span>
-                                <span className="font-black text-emerald-700 font-mono">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                              <div className="flex items-center justify-between p-2 rounded-lg bg-emerald-50/50 border border-emerald-100 min-w-0 gap-2">
+                                <span className="font-bold text-emerald-800 text-[10px] sm:text-[11px] shrink-0">À Vista:</span>
+                                <span className="font-black text-emerald-700 font-mono text-[11px] sm:text-xs truncate">
                                   {formatCurrency(item.aVistaVal)} ({item.pctAVista.toFixed(0)}%)
                                 </span>
                               </div>
 
-                              <div className="flex items-center justify-between p-2 rounded-lg bg-indigo-50/50 border border-indigo-100">
-                                <span className="font-bold text-indigo-800 text-[11px]">Crediário:</span>
-                                <span className="font-black text-indigo-700 font-mono">
+                              <div className="flex items-center justify-between p-2 rounded-lg bg-indigo-50/50 border border-indigo-100 min-w-0 gap-2">
+                                <span className="font-bold text-indigo-800 text-[10px] sm:text-[11px] shrink-0">Crediário:</span>
+                                <span className="font-black text-indigo-700 font-mono text-[11px] sm:text-xs truncate">
                                   {formatCurrency(item.crediarioVal)} ({item.pctCrediario.toFixed(0)}%)
                                 </span>
                               </div>
                             </div>
 
                             {isHighAVista && (
-                              <div className="text-[10.5px] text-amber-800 bg-amber-50 p-2.5 rounded-lg border border-amber-200/80 flex items-start gap-1.5 font-medium">
+                              <div className="text-[10px] sm:text-[10.5px] text-amber-800 bg-amber-50 p-2.5 rounded-lg border border-amber-200/80 flex items-start gap-1.5 font-medium leading-tight">
                                 <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
                                 <span>
-                                  <strong>Atenção Comercial:</strong> Vendedor com {item.pctAVista.toFixed(0)}% das vendas concentradas em pagamento À Vista. Incentive mais vendas no Crediário para equilibrar o faturamento e comissões.
+                                  <strong>Atenção Comercial:</strong> Vendedor com {item.pctAVista.toFixed(0)}% das vendas concentradas em À Vista. Incentive o Crediário!
                                 </span>
                               </div>
                             )}
+
+                            <div className="pt-2 flex justify-end">
+                              <a
+                                href={buildWhatsAppUrl(item)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-black shadow-xs transition-all cursor-pointer border border-emerald-400/30"
+                              >
+                                <MessageSquare className="w-4 h-4 fill-white shrink-0" />
+                                <span className="truncate">Enviar Resumo do Vendedor via WhatsApp</span>
+                              </a>
+                            </div>
                           </div>
                         </motion.div>
                       )}

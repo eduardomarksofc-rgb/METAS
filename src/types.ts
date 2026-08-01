@@ -7,6 +7,7 @@ export interface Vendedor {
   avatar?: string;
   canal: 'Físico' | 'Online';
   vendedorPrincipalId?: string; // Links a physical and online registration for consolidated view
+  telefone?: string; // Optional WhatsApp phone number
 }
 
 export interface Venda {

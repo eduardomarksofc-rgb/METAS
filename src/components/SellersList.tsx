@@ -28,7 +28,8 @@ import {
   ChevronUp,
   Award,
   Flame,
-  Zap
+  Zap,
+  MessageSquare
 } from 'lucide-react';
 
 interface SellersListProps {
@@ -134,6 +135,7 @@ export default function SellersList({
   // Form Fields - Vendedor
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
+  const [telefone, setTelefone] = useState('');
   const [cargo, setCargo] = useState('Consultor de Vendas');
   const [cor, setCor] = useState(PRESET_COLORS[0]);
   const [canal, setCanal] = useState<'Físico' | 'Online'>('Físico');
@@ -153,6 +155,7 @@ export default function SellersList({
   const handleOpenAddForm = () => {
     setNome('');
     setEmail('');
+    setTelefone('');
     setCargo('Consultor de Vendas');
     setCor(PRESET_COLORS[Math.floor(Math.random() * PRESET_COLORS.length)]);
     setCanal('Físico');
@@ -163,6 +166,7 @@ export default function SellersList({
     setEditingVendedor(v);
     setNome(v.nome);
     setEmail(v.email || '');
+    setTelefone(v.telefone || '');
     setCargo(v.cargo || 'Consultor de Vendas');
     setCor(v.cor);
     setCanal(v.canal || 'Físico');
@@ -208,6 +212,7 @@ export default function SellersList({
         ...editingVendedor,
         nome: nome.trim(),
         email: email.trim(),
+        telefone: telefone.trim(),
         cargo: cargo.trim() || 'Consultor de Vendas',
         cor,
         canal,
@@ -218,6 +223,7 @@ export default function SellersList({
       onAddVendedor({
         nome: nome.trim(),
         email: email.trim(),
+        telefone: telefone.trim(),
         cargo: cargo.trim() || 'Consultor de Vendas',
         cor,
         avatar: nome.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase(),
@@ -229,6 +235,7 @@ export default function SellersList({
     // Reset
     setNome('');
     setEmail('');
+    setTelefone('');
     setCargo('Consultor de Vendas');
   };
 
@@ -844,6 +851,18 @@ export default function SellersList({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Ex: ana.silva@empresa.com"
+                    className="w-full bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2.5 text-xs font-bold focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:outline-hidden text-slate-800 placeholder-slate-400 shadow-3xs transition-all"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="form-telefone" className="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">WhatsApp / Celular (Opcional)</label>
+                  <input
+                    id="form-telefone"
+                    type="tel"
+                    value={telefone}
+                    onChange={(e) => setTelefone(e.target.value)}
+                    placeholder="Ex: (11) 99999-8888"
                     className="w-full bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2.5 text-xs font-bold focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:outline-hidden text-slate-800 placeholder-slate-400 shadow-3xs transition-all"
                   />
                 </div>

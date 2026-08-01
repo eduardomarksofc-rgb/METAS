@@ -597,6 +597,39 @@ export default function DashboardOverview({
           </div>
 
         </div>
+
+        {/* Projeção Inteligente de Fechamento do Mês (Pacing Analysis) */}
+        <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-slate-900 text-white p-3.5 sm:p-4 rounded-2xl shadow-xs">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className={`p-2 rounded-xl text-white shrink-0 ${
+              workingDaysAnalysis.projectionPctOfGoal >= 100 ? 'bg-emerald-500' :
+              workingDaysAnalysis.projectionPctOfGoal >= 85 ? 'bg-amber-500' :
+              'bg-rose-500'
+            }`}>
+              <Zap className="w-4 h-4 fill-current" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-black tracking-tight text-slate-100">Projeção Inteligente de Fechamento do Mês</span>
+                <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${
+                  workingDaysAnalysis.projectionPctOfGoal >= 100 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :
+                  workingDaysAnalysis.projectionPctOfGoal >= 85 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' :
+                  'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                }`}>
+                  {workingDaysAnalysis.projectionPctOfGoal >= 100 ? '🚀 Acelerado (Superando Meta)' : workingDaysAnalysis.projectionPctOfGoal >= 85 ? '🎯 No Ritmo da Meta' : '⚠️ Em Risco de Ficar Abaixo'}
+                </span>
+              </div>
+              <p className="text-[10px] text-slate-400 font-medium mt-0.5 leading-relaxed">
+                Manter a média atual dos últimos <strong>{workingDaysAnalysis.passedDaysCount} dias úteis</strong> ({formatCurrency(workingDaysAnalysis.dailyAverage)}/dia) levará o fechamento a <strong className="text-white font-mono">{formatCurrency(workingDaysAnalysis.projectedSales)}</strong> ({workingDaysAnalysis.projectionPctOfGoal.toFixed(1)}% da meta).
+              </p>
+            </div>
+          </div>
+
+          <div className="text-right shrink-0 w-full sm:w-auto border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-800 flex sm:block justify-between items-center">
+            <span className="text-[9px] text-slate-400 font-bold uppercase block">Previsão Final Mês</span>
+            <span className="text-base sm:text-lg font-black text-indigo-300 font-mono">{formatCurrency(workingDaysAnalysis.projectedSales)}</span>
+          </div>
+        </div>
       </div>
 
       {/* Modern High Contrast Key Performance Indicators */}
