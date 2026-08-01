@@ -463,318 +463,363 @@ export default function DashboardOverview({
       </div>
 
       {/* Dynamic 3-Pillar Daily Goals Card Bar (Vendas Gerais, Duplicatas, Recebimentos) */}
-      <div id="metas-diarias-card" className="bg-white rounded-2xl sm:rounded-[28px] p-4 sm:p-6 border border-slate-200 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-          <div className="space-y-0.5 min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="p-1.5 rounded-xl bg-amber-50 text-amber-600 shrink-0">
-                <Flame className="w-4 h-4 fill-amber-500 text-amber-500" />
-              </span>
-              <h3 className="text-sm sm:text-base font-black text-slate-900 tracking-tight">Ritmo Comercial & Metas Diárias</h3>
-            </div>
-            <p className="text-slate-400 text-[10px] sm:text-xs font-bold uppercase tracking-wider leading-relaxed">
-              Metas necessárias p/ <span className="text-indigo-600 font-black">{workingDaysAnalysis.remainingDaysCount} dias úteis restantes</span> (de {workingDaysAnalysis.totalDaysCount} dias)
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 bg-indigo-50/70 border border-indigo-100 text-indigo-700 px-3 py-1.5 rounded-xl text-xs font-black shrink-0">
-            <Calendar className="w-3.5 h-3.5" />
-            <span>{workingDaysAnalysis.remainingDaysCount} dias restantes</span>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
-          
-          {/* Card 1: Vendas Gerais */}
-          <div className="bg-slate-50/70 p-4 rounded-2xl border border-slate-200/60 space-y-3 relative overflow-hidden flex flex-col justify-between hover:border-slate-300 transition-all">
-            <div className="space-y-2">
-              <div className="flex justify-between items-center gap-2">
-                <span className="text-[10px] font-black uppercase tracking-wider text-indigo-600 flex items-center gap-1 min-w-0 truncate">
-                  <TrendingUp className="w-3.5 h-3.5 shrink-0" /> Vendas Gerais (Loja)
+      <AnimatePresence mode="wait">
+        <motion.div 
+          key={`metas-${mesSelecionado}`}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -12 }}
+          transition={{ duration: 0.3, ease: 'easeOut' }}
+          id="metas-diarias-card" 
+          className="bg-white rounded-2xl sm:rounded-[28px] p-4 sm:p-6 border border-slate-200 shadow-sm space-y-4"
+        >
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="p-1.5 rounded-xl bg-amber-50 text-amber-600 shrink-0">
+                  <Flame className="w-4 h-4 fill-amber-500 text-amber-500" />
                 </span>
-                <span className="text-[9px] font-black bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-mono shrink-0">
-                  {(stats.storeGoal > 0 ? (stats.totalVendas / stats.storeGoal) * 100 : 0).toFixed(0)}%
-                </span>
+                <h3 className="text-sm sm:text-base font-black text-slate-900 tracking-tight">Ritmo Comercial & Metas Diárias</h3>
               </div>
-
-              <div>
-                <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wide block">
-                  Meta Diária Necessária
-                </span>
-                <div className="flex items-baseline gap-1 mt-0.5 min-w-0">
-                  <h4 className="text-xl sm:text-2xl font-black text-indigo-900 font-mono tracking-tight truncate">
-                    {formatCurrency(workingDaysAnalysis.remainingRequiredDaily)}
-                  </h4>
-                  <span className="text-xs font-bold text-slate-400 shrink-0">/dia</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-2 border-t border-slate-200/50 grid grid-cols-2 gap-2 text-[10px]">
-              <div className="min-w-0">
-                <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Meta Mês:</span>
-                <span className="font-black text-slate-800 font-mono truncate block">{formatCurrency(stats.storeGoal)}</span>
-              </div>
-              <div className="min-w-0">
-                <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Realizado:</span>
-                <span className="font-black text-indigo-600 font-mono truncate block">{formatCurrency(stats.totalVendas)}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Card 2: Vendas em Duplicata (Crediário) */}
-          <div className="bg-slate-50/70 p-4 rounded-2xl border border-slate-200/60 space-y-3 relative overflow-hidden flex flex-col justify-between hover:border-slate-300 transition-all">
-            <div className="space-y-2">
-              <div className="flex justify-between items-center gap-2">
-                <span className="text-[10px] font-black uppercase tracking-wider text-purple-600 flex items-center gap-1 min-w-0 truncate">
-                  <CreditCard className="w-3.5 h-3.5 shrink-0" /> Duplicatas (Crediário)
-                </span>
-                <span className="text-[9px] font-black bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full font-mono shrink-0">
-                  {(stats.duplicatasMeta > 0 ? (stats.totalCrediario / stats.duplicatasMeta) * 100 : 0).toFixed(0)}%
-                </span>
-              </div>
-
-              <div>
-                <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wide block">
-                  Meta Diária Necessária
-                </span>
-                <div className="flex items-baseline gap-1 mt-0.5 min-w-0">
-                  <h4 className="text-xl sm:text-2xl font-black text-purple-900 font-mono tracking-tight truncate">
-                    {formatCurrency(workingDaysAnalysis.duplicatasRequiredDaily)}
-                  </h4>
-                  <span className="text-xs font-bold text-slate-400 shrink-0">/dia</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-2 border-t border-slate-200/50 grid grid-cols-2 gap-2 text-[10px]">
-              <div className="min-w-0">
-                <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Meta Mês:</span>
-                <span className="font-black text-slate-800 font-mono truncate block">{formatCurrency(stats.duplicatasMeta)}</span>
-              </div>
-              <div className="min-w-0">
-                <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Realizado:</span>
-                <span className="font-black text-purple-600 font-mono truncate block">{formatCurrency(stats.totalCrediario)}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Card 3: Recebimentos */}
-          <div className="bg-slate-50/70 p-4 rounded-2xl border border-slate-200/60 space-y-3 relative overflow-hidden flex flex-col justify-between hover:border-slate-300 transition-all">
-            <div className="space-y-2">
-              <div className="flex justify-between items-center gap-2">
-                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-600 flex items-center gap-1 min-w-0 truncate">
-                  <Coins className="w-3.5 h-3.5 shrink-0" /> Recebimentos
-                </span>
-                <span className="text-[9px] font-black bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-mono shrink-0">
-                  {(stats.recebimentosMeta > 0 ? (stats.totalRecebido / stats.recebimentosMeta) * 100 : 0).toFixed(0)}%
-                </span>
-              </div>
-
-              <div>
-                <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wide block">
-                  Meta Diária Necessária
-                </span>
-                <div className="flex items-baseline gap-1 mt-0.5 min-w-0">
-                  <h4 className="text-xl sm:text-2xl font-black text-emerald-900 font-mono tracking-tight truncate">
-                    {formatCurrency(workingDaysAnalysis.recebimentosRequiredDaily)}
-                  </h4>
-                  <span className="text-xs font-bold text-slate-400 shrink-0">/dia</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-2 border-t border-slate-200/50 grid grid-cols-2 gap-2 text-[10px]">
-              <div className="min-w-0">
-                <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Meta Mês:</span>
-                <span className="font-black text-slate-800 font-mono truncate block">{formatCurrency(stats.recebimentosMeta)}</span>
-              </div>
-              <div className="min-w-0">
-                <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Realizado:</span>
-                <span className="font-black text-emerald-600 font-mono truncate block">{formatCurrency(stats.totalRecebido)}</span>
-              </div>
-            </div>
-          </div>
-
-        </div>
-
-        {/* Projeção Inteligente de Fechamento do Mês (Pacing Analysis) */}
-        <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-slate-900 text-white p-3.5 sm:p-4 rounded-2xl shadow-xs">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className={`p-2 rounded-xl text-white shrink-0 ${
-              workingDaysAnalysis.projectionPctOfGoal >= 100 ? 'bg-emerald-500' :
-              workingDaysAnalysis.projectionPctOfGoal >= 85 ? 'bg-amber-500' :
-              'bg-rose-500'
-            }`}>
-              <Zap className="w-4 h-4 fill-current" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-black tracking-tight text-slate-100">Projeção Inteligente de Fechamento do Mês</span>
-                <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${
-                  workingDaysAnalysis.projectionPctOfGoal >= 100 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :
-                  workingDaysAnalysis.projectionPctOfGoal >= 85 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' :
-                  'bg-rose-500/20 text-rose-300 border border-rose-500/30'
-                }`}>
-                  {workingDaysAnalysis.projectionPctOfGoal >= 100 ? '🚀 Acelerado (Superando Meta)' : workingDaysAnalysis.projectionPctOfGoal >= 85 ? '🎯 No Ritmo da Meta' : '⚠️ Em Risco de Ficar Abaixo'}
-                </span>
-              </div>
-              <p className="text-[10px] text-slate-400 font-medium mt-0.5 leading-relaxed">
-                Manter a média atual dos últimos <strong>{workingDaysAnalysis.passedDaysCount} dias úteis</strong> ({formatCurrency(workingDaysAnalysis.dailyAverage)}/dia) levará o fechamento a <strong className="text-white font-mono">{formatCurrency(workingDaysAnalysis.projectedSales)}</strong> ({workingDaysAnalysis.projectionPctOfGoal.toFixed(1)}% da meta).
+              <p className="text-slate-400 text-[10px] sm:text-xs font-bold uppercase tracking-wider leading-relaxed">
+                Metas necessárias p/ <span className="text-indigo-600 font-black">{workingDaysAnalysis.remainingDaysCount} dias úteis restantes</span> (de {workingDaysAnalysis.totalDaysCount} dias)
               </p>
             </div>
-          </div>
 
-          <div className="text-right shrink-0 w-full sm:w-auto border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-800 flex sm:block justify-between items-center">
-            <span className="text-[9px] text-slate-400 font-bold uppercase block">Previsão Final Mês</span>
-            <span className="text-base sm:text-lg font-black text-indigo-300 font-mono">{formatCurrency(workingDaysAnalysis.projectedSales)}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Modern High Contrast Key Performance Indicators */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        
-        {/* KPI 1: Faturamento com Gráfico de Crediário vs À Vista */}
-        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-all duration-300 group flex flex-col justify-between">
-          <div className="space-y-4">
-            <div className="flex justify-between items-center">
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Desempenho de Vendas</span>
-              <span className="p-2 rounded-xl bg-blue-50 text-blue-600 transition-transform group-hover:scale-105">
-                <TrendingUp className="w-4 h-4" />
-              </span>
+            <div className="flex items-center gap-2 bg-indigo-50/70 border border-indigo-100 text-indigo-700 px-3 py-1.5 rounded-xl text-xs font-black shrink-0">
+              <Calendar className="w-3.5 h-3.5" />
+              <span>{workingDaysAnalysis.remainingDaysCount} dias restantes</span>
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
             
-            <div className="grid grid-cols-1 xs:grid-cols-12 gap-4 items-center">
-              {/* Value and Label column */}
-              <div className="xs:col-span-7 space-y-1">
-                <span className="text-[10px] text-slate-400 font-bold block uppercase tracking-wide">Total Vendido Vendedores</span>
-                <h4 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight font-mono">
-                  {formatCurrency(stats.totalVendas)}
-                </h4>
-                <p className="text-[10px] text-slate-400 font-medium leading-relaxed">
-                  Total acumulado de vendas realizadas pela equipe no mês comercial.
+            {/* Card 1: Vendas Gerais */}
+            <motion.div 
+              layout
+              whileHover={{ y: -3, transition: { type: 'spring', stiffness: 400, damping: 25 } }}
+              className="bg-slate-50/70 p-4 rounded-2xl border border-slate-200/60 space-y-3 relative overflow-hidden flex flex-col justify-between hover:border-slate-300 transition-all shadow-3xs hover:shadow-xs"
+            >
+              <div className="space-y-2">
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-indigo-600 flex items-center gap-1 min-w-0 truncate">
+                    <TrendingUp className="w-3.5 h-3.5 shrink-0" /> Vendas Gerais (Loja)
+                  </span>
+                  <span className="text-[9px] font-black bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-mono shrink-0">
+                    {(stats.storeGoal > 0 ? (stats.totalVendas / stats.storeGoal) * 100 : 0).toFixed(0)}%
+                  </span>
+                </div>
+
+                <div>
+                  <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wide block">
+                    Meta Diária Necessária
+                  </span>
+                  <div className="flex items-baseline gap-1 mt-0.5 min-w-0">
+                    <h4 className="text-xl sm:text-2xl font-black text-indigo-900 font-mono tracking-tight truncate">
+                      {formatCurrency(workingDaysAnalysis.remainingRequiredDaily)}
+                    </h4>
+                    <span className="text-xs font-bold text-slate-400 shrink-0">/dia</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-200/50 grid grid-cols-2 gap-2 text-[10px]">
+                <div className="min-w-0">
+                  <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Meta Mês:</span>
+                  <span className="font-black text-slate-800 font-mono truncate block">{formatCurrency(stats.storeGoal)}</span>
+                </div>
+                <div className="min-w-0">
+                  <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Realizado:</span>
+                  <span className="font-black text-indigo-600 font-mono truncate block">{formatCurrency(stats.totalVendas)}</span>
+                </div>
+              </div>
+            </motion.div>
+
+            {/* Card 2: Vendas em Duplicata (Crediário) */}
+            <motion.div 
+              layout
+              whileHover={{ y: -3, transition: { type: 'spring', stiffness: 400, damping: 25 } }}
+              className="bg-slate-50/70 p-4 rounded-2xl border border-slate-200/60 space-y-3 relative overflow-hidden flex flex-col justify-between hover:border-slate-300 transition-all shadow-3xs hover:shadow-xs"
+            >
+              <div className="space-y-2">
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-purple-600 flex items-center gap-1 min-w-0 truncate">
+                    <CreditCard className="w-3.5 h-3.5 shrink-0" /> Duplicatas (Crediário)
+                  </span>
+                  <span className="text-[9px] font-black bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full font-mono shrink-0">
+                    {(stats.duplicatasMeta > 0 ? (stats.totalCrediario / stats.duplicatasMeta) * 100 : 0).toFixed(0)}%
+                  </span>
+                </div>
+
+                <div>
+                  <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wide block">
+                    Meta Diária Necessária
+                  </span>
+                  <div className="flex items-baseline gap-1 mt-0.5 min-w-0">
+                    <h4 className="text-xl sm:text-2xl font-black text-purple-900 font-mono tracking-tight truncate">
+                      {formatCurrency(workingDaysAnalysis.duplicatasRequiredDaily)}
+                    </h4>
+                    <span className="text-xs font-bold text-slate-400 shrink-0">/dia</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-200/50 grid grid-cols-2 gap-2 text-[10px]">
+                <div className="min-w-0">
+                  <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Meta Mês:</span>
+                  <span className="font-black text-slate-800 font-mono truncate block">{formatCurrency(stats.duplicatasMeta)}</span>
+                </div>
+                <div className="min-w-0">
+                  <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Realizado:</span>
+                  <span className="font-black text-purple-600 font-mono truncate block">{formatCurrency(stats.totalCrediario)}</span>
+                </div>
+              </div>
+            </motion.div>
+
+            {/* Card 3: Recebimentos */}
+            <motion.div 
+              layout
+              whileHover={{ y: -3, transition: { type: 'spring', stiffness: 400, damping: 25 } }}
+              className="bg-slate-50/70 p-4 rounded-2xl border border-slate-200/60 space-y-3 relative overflow-hidden flex flex-col justify-between hover:border-slate-300 transition-all shadow-3xs hover:shadow-xs"
+            >
+              <div className="space-y-2">
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-emerald-600 flex items-center gap-1 min-w-0 truncate">
+                    <Coins className="w-3.5 h-3.5 shrink-0" /> Recebimentos
+                  </span>
+                  <span className="text-[9px] font-black bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-mono shrink-0">
+                    {(stats.recebimentosMeta > 0 ? (stats.totalRecebido / stats.recebimentosMeta) * 100 : 0).toFixed(0)}%
+                  </span>
+                </div>
+
+                <div>
+                  <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wide block">
+                    Meta Diária Necessária
+                  </span>
+                  <div className="flex items-baseline gap-1 mt-0.5 min-w-0">
+                    <h4 className="text-xl sm:text-2xl font-black text-emerald-900 font-mono tracking-tight truncate">
+                      {formatCurrency(workingDaysAnalysis.recebimentosRequiredDaily)}
+                    </h4>
+                    <span className="text-xs font-bold text-slate-400 shrink-0">/dia</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-200/50 grid grid-cols-2 gap-2 text-[10px]">
+                <div className="min-w-0">
+                  <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Meta Mês:</span>
+                  <span className="font-black text-slate-800 font-mono truncate block">{formatCurrency(stats.recebimentosMeta)}</span>
+                </div>
+                <div className="min-w-0">
+                  <span className="text-slate-400 font-bold block uppercase text-[8.5px]">Realizado:</span>
+                  <span className="font-black text-emerald-600 font-mono truncate block">{formatCurrency(stats.totalRecebido)}</span>
+                </div>
+              </div>
+            </motion.div>
+
+          </div>
+
+          {/* Projeção Inteligente de Fechamento do Mês (Pacing Analysis) */}
+          <motion.div 
+            layout
+            className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-slate-900 text-white p-3.5 sm:p-4 rounded-2xl shadow-xs"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className={`p-2 rounded-xl text-white shrink-0 ${
+                workingDaysAnalysis.projectionPctOfGoal >= 100 ? 'bg-emerald-500' :
+                workingDaysAnalysis.projectionPctOfGoal >= 85 ? 'bg-amber-500' :
+                'bg-rose-500'
+              }`}>
+                <Zap className="w-4 h-4 fill-current" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-black tracking-tight text-slate-100">Projeção Inteligente de Fechamento do Mês</span>
+                  <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${
+                    workingDaysAnalysis.projectionPctOfGoal >= 100 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :
+                    workingDaysAnalysis.projectionPctOfGoal >= 85 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' :
+                    'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                  }`}>
+                    {workingDaysAnalysis.projectionPctOfGoal >= 100 ? '🚀 Acelerado (Superando Meta)' : workingDaysAnalysis.projectionPctOfGoal >= 85 ? '🎯 No Ritmo da Meta' : '⚠️ Em Risco de Ficar Abaixo'}
+                  </span>
+                </div>
+                <p className="text-[10px] text-slate-400 font-medium mt-0.5 leading-relaxed">
+                  Manter a média atual dos últimos <strong>{workingDaysAnalysis.passedDaysCount} dias úteis</strong> ({formatCurrency(workingDaysAnalysis.dailyAverage)}/dia) levará o fechamento a <strong className="text-white font-mono">{formatCurrency(workingDaysAnalysis.projectedSales)}</strong> ({workingDaysAnalysis.projectionPctOfGoal.toFixed(1)}% da meta).
                 </p>
               </div>
+            </div>
 
-              {/* Elegant larger Circular Donut Gauge column */}
-              <div className="xs:col-span-5 flex flex-col items-center xs:items-end justify-center shrink-0">
-                <div className="flex items-center gap-4 bg-slate-50/50 p-3 rounded-2xl border border-slate-100 w-full xs:w-auto">
-                  <div className="relative w-16 h-16 flex items-center justify-center shrink-0">
-                    <svg className="w-full h-full transform -rotate-90" viewBox="0 0 64 64">
-                      {/* Circle representing À Vista (base color) */}
-                      <circle
-                        cx="32"
-                        cy="32"
-                        r="24"
-                        className="stroke-amber-400"
-                        strokeWidth="6"
-                        fill="transparent"
-                      />
-                      {/* Circle representing Crediário (active dynamic segment overlay) */}
-                      <motion.circle
-                        cx="32"
-                        cy="32"
-                        r="24"
-                        className="stroke-indigo-600"
-                        strokeWidth="6"
-                        fill="transparent"
-                        strokeDasharray={2 * Math.PI * 24}
-                        initial={{ strokeDashoffset: 2 * Math.PI * 24 }}
-                        animate={{ strokeDashoffset: 2 * Math.PI * 24 * (1 - Math.min(stats.pctCrediario, 100) / 100) }}
-                        transition={{ duration: 1, ease: 'easeOut' }}
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                    <div className="absolute text-center flex flex-col justify-center items-center">
-                      <span className="text-xs font-black text-slate-800 font-mono leading-none">
-                        {stats.pctCrediario.toFixed(0)}%
-                      </span>
-                      <span className="text-[7px] text-slate-400 font-bold uppercase tracking-tighter mt-0.5">
-                        Crediário
-                      </span>
-                    </div>
-                  </div>
-                  
-                  <div className="text-[10px] space-y-1.5 shrink-0">
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-indigo-600 inline-block shrink-0" />
-                        <span className="font-extrabold text-slate-700">Crediário</span>
+            <div className="text-right shrink-0 w-full sm:w-auto border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-800 flex sm:block justify-between items-center">
+              <span className="text-[9px] text-slate-400 font-bold uppercase block">Previsão Final Mês</span>
+              <span className="text-base sm:text-lg font-black text-indigo-300 font-mono">{formatCurrency(workingDaysAnalysis.projectedSales)}</span>
+            </div>
+          </motion.div>
+        </motion.div>
+      </AnimatePresence>
+
+      {/* Modern High Contrast Key Performance Indicators */}
+      <AnimatePresence mode="wait">
+        <motion.div 
+          key={`kpi-${mesSelecionado}`}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -12 }}
+          transition={{ duration: 0.35, ease: 'easeOut' }}
+          className="grid grid-cols-1 md:grid-cols-3 gap-4"
+        >
+          
+          {/* KPI 1: Faturamento com Gráfico de Crediário vs À Vista */}
+          <motion.div 
+            layout
+            whileHover={{ y: -3, transition: { type: 'spring', stiffness: 400, damping: 25 } }}
+            className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-all duration-300 group flex flex-col justify-between"
+          >
+            <div className="space-y-4">
+              <div className="flex justify-between items-center">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Desempenho de Vendas</span>
+                <span className="p-2 rounded-xl bg-blue-50 text-blue-600 transition-transform group-hover:scale-105">
+                  <TrendingUp className="w-4 h-4" />
+                </span>
+              </div>
+              
+              <div className="grid grid-cols-1 xs:grid-cols-12 gap-4 items-center">
+                {/* Value and Label column */}
+                <div className="xs:col-span-7 space-y-1">
+                  <span className="text-[10px] text-slate-400 font-bold block uppercase tracking-wide">Total Vendido Vendedores</span>
+                  <h4 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight font-mono">
+                    {formatCurrency(stats.totalVendas)}
+                  </h4>
+                  <p className="text-[10px] text-slate-400 font-medium leading-relaxed">
+                    Total acumulado de vendas realizadas pela equipe no mês comercial.
+                  </p>
+                </div>
+
+                {/* Elegant larger Circular Donut Gauge column */}
+                <div className="xs:col-span-5 flex flex-col items-center xs:items-end justify-center shrink-0">
+                  <div className="flex items-center gap-4 bg-slate-50/50 p-3 rounded-2xl border border-slate-100 w-full xs:w-auto">
+                    <div className="relative w-16 h-16 flex items-center justify-center shrink-0">
+                      <svg className="w-full h-full transform -rotate-90" viewBox="0 0 64 64">
+                        {/* Circle representing À Vista (base color) */}
+                        <circle
+                          cx="32"
+                          cy="32"
+                          r="24"
+                          className="stroke-amber-400"
+                          strokeWidth="6"
+                          fill="transparent"
+                        />
+                        {/* Circle representing Crediário (active dynamic segment overlay) */}
+                        <motion.circle
+                          cx="32"
+                          cy="32"
+                          r="24"
+                          className="stroke-indigo-600"
+                          strokeWidth="6"
+                          fill="transparent"
+                          strokeDasharray={2 * Math.PI * 24}
+                          initial={{ strokeDashoffset: 2 * Math.PI * 24 }}
+                          animate={{ strokeDashoffset: 2 * Math.PI * 24 * (1 - Math.min(stats.pctCrediario, 100) / 100) }}
+                          transition={{ duration: 1, ease: 'easeOut' }}
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                      <div className="absolute text-center flex flex-col justify-center items-center">
+                        <span className="text-xs font-black text-slate-800 font-mono leading-none">
+                          {stats.pctCrediario.toFixed(0)}%
+                        </span>
+                        <span className="text-[7px] text-slate-400 font-bold uppercase tracking-tighter mt-0.5">
+                          Crediário
+                        </span>
                       </div>
-                      <span className="text-[10px] text-slate-500 font-mono ml-3.5 block">
-                        {stats.pctCrediario.toFixed(0)}%
-                      </span>
                     </div>
                     
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-amber-400 inline-block shrink-0" />
-                        <span className="font-extrabold text-slate-700">À Vista</span>
+                    <div className="text-[10px] space-y-1.5 shrink-0">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-full bg-indigo-600 inline-block shrink-0" />
+                          <span className="font-extrabold text-slate-700">Crediário</span>
+                        </div>
+                        <span className="text-[10px] text-slate-500 font-mono ml-3.5 block">
+                          {stats.pctCrediario.toFixed(0)}%
+                        </span>
                       </div>
-                      <span className="text-[10px] text-slate-500 font-mono ml-3.5 block">
-                        {stats.pctAVista.toFixed(0)}%
-                      </span>
+                      
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-full bg-amber-400 inline-block shrink-0" />
+                          <span className="font-extrabold text-slate-700">À Vista</span>
+                        </div>
+                        <span className="text-[10px] text-slate-500 font-mono ml-3.5 block">
+                          {stats.pctAVista.toFixed(0)}%
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
-        </div>
+          </motion.div>
 
-        {/* KPI 2: Recebimentos & Comissão do Gerente */}
-        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition-all duration-300 group flex flex-col justify-between">
-          <div className="flex justify-between items-start">
-            <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Recebimentos & Comissão</span>
-            <span className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 transition-transform group-hover:scale-105">
-              <Coins className="w-4 h-4" />
-            </span>
-          </div>
-          <div className="mt-4 space-y-3">
-            <div className="space-y-0.5">
-              <span className="text-[10px] text-slate-400 font-bold block uppercase tracking-wide">Total Recebido</span>
-              <h4 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight font-mono">
-                {formatCurrency(stats.totalRecebido)}
-              </h4>
+          {/* KPI 2: Recebimentos & Comissão do Gerente */}
+          <motion.div 
+            layout
+            whileHover={{ y: -3, transition: { type: 'spring', stiffness: 400, damping: 25 } }}
+            className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition-all duration-300 group flex flex-col justify-between"
+          >
+            <div className="flex justify-between items-start">
+              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Recebimentos & Comissão</span>
+              <span className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 transition-transform group-hover:scale-105">
+                <Coins className="w-4 h-4" />
+              </span>
             </div>
-            
-            <div className="pt-2 border-t border-dashed border-slate-100 space-y-1">
-              <div className="flex justify-between items-center">
-                <span className="text-[10px] text-slate-500 font-extrabold uppercase tracking-wider">Minha Comissão (0.34%)</span>
-                <span className="text-[9px] bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-md font-black">
-                  +0.34%
-                </span>
+            <div className="mt-4 space-y-3">
+              <div className="space-y-0.5">
+                <span className="text-[10px] text-slate-400 font-bold block uppercase tracking-wide">Total Recebido</span>
+                <h4 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight font-mono">
+                  {formatCurrency(stats.totalRecebido)}
+                </h4>
               </div>
-              <h5 className="text-lg font-black text-emerald-600 tracking-tight font-mono">
-                {formatCurrency(stats.totalRecebido * 0.0034)}
-              </h5>
-              <p className="text-[8px] text-slate-400 font-medium leading-tight">
-                Simulação de comissão baseada em faturamentos recebidos e baixados.
-              </p>
+              
+              <div className="pt-2 border-t border-dashed border-slate-100 space-y-1">
+                <div className="flex justify-between items-center">
+                  <span className="text-[10px] text-slate-500 font-extrabold uppercase tracking-wider">Minha Comissão (0.34%)</span>
+                  <span className="text-[9px] bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-md font-black">
+                    +0.34%
+                  </span>
+                </div>
+                <h5 className="text-lg font-black text-emerald-600 tracking-tight font-mono">
+                  {formatCurrency(stats.totalRecebido * 0.0034)}
+                </h5>
+                <p className="text-[8px] text-slate-400 font-medium leading-tight">
+                  Simulação de comissão baseada em faturamentos recebidos e baixados.
+                </p>
+              </div>
             </div>
-          </div>
-        </div>
+          </motion.div>
 
-        {/* KPI 4: Meta Progresso */}
-        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition-all duration-300 group flex flex-col justify-between">
-          <div className="flex justify-between items-start">
-            <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Meta dos Vendedores</span>
-            <span className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600 transition-transform group-hover:scale-105">
-              <Target className="w-4 h-4" />
-            </span>
-          </div>
-          <div className="mt-4 space-y-1">
-            <h4 className="text-lg sm:text-xl font-black text-indigo-700 tracking-tight font-mono">
-              {stats.percentMeta.toFixed(0)}%
-            </h4>
-            <span className="text-[9px] text-slate-400 font-bold block uppercase tracking-wide">
-              Alvo: {formatCurrency(stats.totalMeta)}
-            </span>
-          </div>
-        </div>
-
-      </div>
+          {/* KPI 4: Meta Progresso */}
+          <motion.div 
+            layout
+            whileHover={{ y: -3, transition: { type: 'spring', stiffness: 400, damping: 25 } }}
+            className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition-all duration-300 group flex flex-col justify-between"
+          >
+            <div className="flex justify-between items-start">
+              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Meta dos Vendedores</span>
+              <span className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600 transition-transform group-hover:scale-105">
+                <Target className="w-4 h-4" />
+              </span>
+            </div>
+            <div className="mt-4 space-y-1">
+              <h4 className="text-lg sm:text-xl font-black text-indigo-700 tracking-tight font-mono">
+                {stats.percentMeta.toFixed(0)}%
+              </h4>
+              <span className="text-[9px] text-slate-400 font-bold block uppercase tracking-wide">
+                Alvo: {formatCurrency(stats.totalMeta)}
+              </span>
+            </div>
+          </motion.div>
+        </motion.div>
+      </AnimatePresence>
 
       {/* Main Analysis Section: Team Ranking Leaderboard & Progress Gauge */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

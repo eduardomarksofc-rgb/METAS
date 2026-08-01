@@ -315,9 +315,10 @@ export default function SellerRanking({
                 return (
                   <motion.div
                     key={item.vendedor.id}
+                    layout
                     initial={{ opacity: 0, y: 15 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: idx * 0.1 }}
+                    transition={{ type: 'spring', stiffness: 350, damping: 25, delay: idx * 0.05 }}
                     className={`relative bg-gradient-to-b from-white to-slate-50/80 rounded-[24px] p-5 border transition-all duration-300 hover:shadow-md flex flex-col justify-between ${rankInfo.glow}`}
                   >
                     {/* Top row: Rank badge & Avatar */}
