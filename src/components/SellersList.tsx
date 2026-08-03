@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Vendedor, Meta } from '../types';
+import { Vendedor, Meta, Recebimento } from '../types';
 import { formatCurrency, formatMonthFull, parseBrazilianCurrency } from '../utils';
 import { 
   Users, 
@@ -36,10 +36,13 @@ import {
 interface SellersListProps {
   vendedores: Vendedor[];
   metas: Meta[];
+  recebimentos?: Recebimento[];
   onAddVendedor: (vendedor: Omit<Vendedor, 'id'>) => void;
   onEditVendedor: (vendedor: Vendedor) => void;
   onDeleteVendedor: (id: string | string[]) => void;
   onSetMeta: (vendedorId: string, mes: string, valorMeta: number, valorRealizado: number, valorAVista: number, valorCrediario: number) => void;
+  onSaveBatchDailySales?: (dataStr: string, salesMap: Record<string, number>) => Promise<void>;
+  onAddRecebimento?: (recebimento: Omit<Recebimento, 'id'>) => void;
   mesSelecionado: string;
   isMonthClosed?: boolean;
 }
@@ -101,10 +104,13 @@ function SegmentedControl<T extends string>({
 export default function SellersList({
   vendedores,
   metas,
+  recebimentos = [],
   onAddVendedor,
   onEditVendedor,
   onDeleteVendedor,
   onSetMeta,
+  onSaveBatchDailySales,
+  onAddRecebimento,
   mesSelecionado,
   isMonthClosed
 }: SellersListProps) {
@@ -135,6 +141,59 @@ export default function SellersList({
     cor: string;
   } | null>(null);
 
+  // Batch Daily Sales Feeding Modal state
+  const [showBatchDailyModal, setShowBatchDailyModal] = useState(false);
+  const [batchDailyDate, setBatchDailyDate] = useState<string>(() => {
+    const today = new Date().toISOString().split('T')[0];
+    if (today.startsWith(mesSelecionado)) return today;
+    return `${mesSelecionado}-01`;
+  });
+  const [batchSalesMap, setBatchSalesMap] = useState<Record<string, string>>({});
+  const [isSavingBatch, setIsSavingBatch] = useState(false);
+  const [showBatchSuccess, setShowBatchSuccess] = useState(false);
+
+  // Sync batch sales map when date changes or modal opens
+  React.useEffect(() => {
+    if (showBatchDailyModal) {
+      const map: Record<string, string> = {};
+      vendedores.forEach(v => {
+        const rec = recebimentos.find(r => r.vendedorId === v.id && r.data === batchDailyDate);
+        map[v.id] = rec ? rec.valor.toString() : '';
+      });
+      setBatchSalesMap(map);
+    }
+  }, [showBatchDailyModal, batchDailyDate, vendedores, recebimentos]);
+
+  const handleOpenBatchModal = () => {
+    if (isMonthClosed) {
+      alert('🔒 Mês Encerrado: Este mês foi encerrado pelo gerente. Para alimentar vendas, reabra o mês no Gerente +.');
+      return;
+    }
+    setShowBatchDailyModal(true);
+  };
+
+  const handleSaveBatchFromList = async () => {
+    if (!onSaveBatchDailySales) return;
+    setIsSavingBatch(true);
+    try {
+      const parsedMap: Record<string, number> = {};
+      vendedores.forEach(v => {
+        parsedMap[v.id] = parseFloat(batchSalesMap[v.id] || '0') || 0;
+      });
+      await onSaveBatchDailySales(batchDailyDate, parsedMap);
+      setShowBatchSuccess(true);
+      setTimeout(() => {
+        setShowBatchSuccess(false);
+        setShowBatchDailyModal(false);
+      }, 1500);
+    } catch (e) {
+      console.error(e);
+      alert('Erro ao salvar vendas do dia.');
+    } finally {
+      setIsSavingBatch(false);
+    }
+  };
+
   // Form Fields - Vendedor
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
@@ -154,6 +213,11 @@ export default function SellersList({
   const [valorAVistaLancamento, setValorAVistaLancamento] = useState<string>('');
   const [valorCrediarioLancamento, setValorCrediarioLancamento] = useState<string>('');
   const [canalLancamento, setCanalLancamento] = useState<'Físico' | 'Online'>('Físico');
+  const [dataLancamento, setDataLancamento] = useState<string>(() => {
+    const today = new Date().toISOString().split('T')[0];
+    if (today.startsWith(mesSelecionado)) return today;
+    return `${mesSelecionado}-01`;
+  });
 
   const handleOpenAddForm = () => {
     setNome('');
@@ -203,6 +267,12 @@ export default function SellersList({
 
     setValorAVistaLancamento('');
     setValorCrediarioLancamento('');
+    const today = new Date().toISOString().split('T')[0];
+    if (today.startsWith(mesSelecionado)) {
+      setDataLancamento(today);
+    } else {
+      setDataLancamento(`${mesSelecionado}-01`);
+    }
     
     const vObj = vendedores.find(v => v.id === vendedorId);
     if (!vObj) return;
@@ -265,14 +335,15 @@ export default function SellersList({
     setShowMetaForm(null);
   };
 
-  const handleSaveQuickAdd = (e: React.FormEvent) => {
+  const handleSaveQuickAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!showQuickAdd) return;
 
     const addAV = parseBrazilianCurrency(valorAVistaLancamento);
     const addCr = parseBrazilianCurrency(valorCrediarioLancamento);
+    const totalAdd = addAV + addCr;
 
-    if (addAV <= 0 && addCr <= 0) {
+    if (totalAdd <= 0) {
       setShowQuickAdd(null);
       return;
     }
@@ -302,6 +373,7 @@ export default function SellersList({
       const novoCrediario = currentCrediario + addCr;
       const novoRealizado = novoAVista + novoCrediario;
 
+      // 1. Update monthly meta
       onSetMeta(
         targetId,
         mesSelecionado,
@@ -310,6 +382,24 @@ export default function SellersList({
         novoAVista,
         novoCrediario
       );
+
+      // 2. Also register daily sale for the specified date
+      if (onAddRecebimento || onSaveBatchDailySales) {
+        const existingRec = recebimentos.find(r => r.vendedorId === targetId && r.data === dataLancamento);
+        const newDailyVal = (existingRec ? existingRec.valor : 0) + totalAdd;
+        
+        if (onSaveBatchDailySales) {
+          await onSaveBatchDailySales(dataLancamento, { [targetId]: newDailyVal });
+        } else if (onAddRecebimento) {
+          onAddRecebimento({
+            vendedorId: targetId,
+            data: dataLancamento,
+            valor: totalAdd,
+            descricao: `Venda Diária (${dataLancamento.split('-').reverse().join('/')})`,
+            formaPagamento: 'Outro'
+          });
+        }
+      }
     }
 
     setShowQuickAdd(null);
@@ -466,15 +556,27 @@ export default function SellersList({
           </p>
         </div>
 
-        <motion.button
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
-          onClick={handleOpenAddForm}
-          className="bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs rounded-xl px-4 py-2.5 flex items-center gap-1.5 transition-colors duration-150 cursor-pointer shadow-sm shadow-slate-950/10 self-stretch md:self-auto justify-center"
-        >
-          <Plus className="w-4 h-4 stroke-[3px]" />
-          Adicionar Colaborador
-        </motion.button>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto">
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={handleOpenBatchModal}
+            className="bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-black text-xs rounded-xl px-4 py-2.5 flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs"
+          >
+            <Calendar className="w-4 h-4 stroke-[2.5px]" />
+            <span>Alimentar Vendas do Dia</span>
+          </motion.button>
+
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={handleOpenAddForm}
+            className="bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs rounded-xl px-4 py-2.5 flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer shadow-sm shadow-slate-950/10"
+          >
+            <Plus className="w-4 h-4 stroke-[3px]" />
+            <span>Adicionar Colaborador</span>
+          </motion.button>
+        </div>
       </div>
 
       {/* Grid of Sellers with Staggered animations */}
@@ -574,7 +676,21 @@ export default function SellersList({
                     </div>
 
                     {/* Tiny action buttons */}
-                    <div className="flex items-center gap-0.5">
+                    <div className="flex items-center gap-1">
+                      <motion.button
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.95 }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenQuickAdd(item.id, item.nome, item.cor);
+                        }}
+                        title="Lançar Venda do Dia"
+                        className="bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-black text-[10px] px-2 py-1 rounded-lg transition-all flex items-center gap-1 shadow-2xs cursor-pointer"
+                      >
+                        <Plus className="w-3 h-3 stroke-[3px]" />
+                        <span>Venda</span>
+                      </motion.button>
+
                       <motion.button
                         whileTap={{ scale: 0.9 }}
                         onClick={(e) => {
@@ -1137,6 +1253,20 @@ export default function SellersList({
 
                 <form onSubmit={handleSaveQuickAdd} className="space-y-4">
 
+                  {/* Date Selection */}
+                  <div className="bg-amber-50/60 p-3 rounded-2xl border border-amber-200/70 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <Calendar className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span className="text-xs font-black text-slate-800 uppercase tracking-wider">Data da Venda:</span>
+                    </div>
+                    <input
+                      type="date"
+                      value={dataLancamento}
+                      onChange={(e) => setDataLancamento(e.target.value)}
+                      className="bg-white border border-amber-300 rounded-xl px-3 py-1.5 text-xs font-black text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-amber-500 shadow-2xs cursor-pointer"
+                    />
+                  </div>
+
                   {/* Canal de Venda Segmented Control */}
                   <div className="space-y-2">
                     <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider">
@@ -1224,6 +1354,138 @@ export default function SellersList({
             </div>
           );
         })()}
+      </AnimatePresence>
+
+      {/* Batch Daily Sales Modal Overlay */}
+      <AnimatePresence>
+        {showBatchDailyModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-md">
+            <motion.div
+              initial={{ scale: 0.96, opacity: 0, y: 12 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.96, opacity: 0, y: 12 }}
+              transition={{ type: 'spring', stiffness: 350, damping: 28 }}
+              className="bg-white rounded-3xl p-6 shadow-2xl w-full max-w-lg border border-slate-100 max-h-[92vh] flex flex-col justify-between"
+            >
+              {/* Modal Header */}
+              <div className="flex justify-between items-start pb-4 border-b border-slate-100">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="p-1.5 rounded-xl bg-amber-500 text-white shadow-xs">
+                      <Calendar className="w-5 h-5" />
+                    </span>
+                    <h3 className="text-base font-black text-slate-800 tracking-tight">
+                      Alimentar Vendas Diárias
+                    </h3>
+                  </div>
+                  <p className="text-xs text-slate-400 font-medium">
+                    Informe os valores faturados no final do dia para cada colaborador.
+                  </p>
+                </div>
+                <motion.button
+                  whileTap={{ scale: 0.9 }}
+                  onClick={() => setShowBatchDailyModal(false)}
+                  className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 transition-colors cursor-pointer border border-slate-100"
+                >
+                  <X className="w-4 h-4" />
+                </motion.button>
+              </div>
+
+              {/* Modal Body */}
+              <div className="py-4 space-y-4 overflow-y-auto flex-1 my-1 pr-1">
+                {/* Date Selection */}
+                <div className="bg-amber-50/60 p-3.5 rounded-2xl border border-amber-200/70 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span className="text-xs font-black text-slate-800 uppercase tracking-wider">Data do Lançamento:</span>
+                  </div>
+                  <input
+                    type="date"
+                    value={batchDailyDate}
+                    onChange={(e) => setBatchDailyDate(e.target.value)}
+                    className="bg-white border border-amber-300 rounded-xl px-3 py-1.5 text-xs font-black text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-amber-500 shadow-2xs cursor-pointer"
+                  />
+                </div>
+
+                <p className="text-[11px] text-slate-500 font-medium">
+                  Vendas do dia <strong className="text-slate-800 font-bold">{batchDailyDate.split('-').reverse().join('/')}</strong> por vendedor:
+                </p>
+
+                {/* Seller Inputs List */}
+                <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
+                  {vendedores.map((v) => {
+                    const currentVal = batchSalesMap[v.id] || '';
+                    return (
+                      <div key={v.id} className="bg-slate-50/80 hover:bg-white p-3 rounded-2xl border border-slate-200/60 flex items-center justify-between gap-3 shadow-2xs transition-all">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div 
+                            className="w-8 h-8 rounded-xl text-white font-black text-xs flex items-center justify-center shrink-0 shadow-2xs"
+                            style={{ backgroundColor: v.cor || '#6366f1' }}
+                          >
+                            {v.nome.substring(0, 2).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <span className="text-xs font-extrabold text-slate-800 block truncate">{v.nome}</span>
+                            <span className="text-[10px] text-slate-400 font-semibold block">{v.canal || 'Físico'}</span>
+                          </div>
+                        </div>
+
+                        <div className="relative shrink-0 w-36">
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">R$</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="50"
+                            value={currentVal}
+                            onChange={(e) => setBatchSalesMap(prev => ({ ...prev, [v.id]: e.target.value }))}
+                            placeholder="0,00"
+                            className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs font-black text-slate-800 text-right focus:outline-hidden focus:ring-2 focus:ring-amber-500 transition-all shadow-3xs"
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+                {showBatchSuccess ? (
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200 w-full sm:w-auto justify-center">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                    <span>Vendas salvas com sucesso!</span>
+                  </div>
+                ) : (
+                  <span className="text-[10px] font-bold text-slate-400 hidden sm:block">
+                    Total lançado: {formatCurrency(Number(Object.values(batchSalesMap).reduce((acc: number, curr) => acc + (parseFloat(String(curr)) || 0), 0)))}
+                  </span>
+                )}
+
+                <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setShowBatchDailyModal(false)}
+                    className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold text-xs rounded-xl transition-colors cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    type="button"
+                    onClick={handleSaveBatchFromList}
+                    disabled={isSavingBatch}
+                    className="px-5 py-2.5 bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-black text-xs rounded-xl flex items-center gap-2 transition-all cursor-pointer shadow-xs disabled:opacity-50"
+                  >
+                    <Save className="w-4 h-4" />
+                    <span>{isSavingBatch ? 'Salvando...' : 'Salvar Vendas'}</span>
+                  </motion.button>
+                </div>
+              </div>
+
+            </motion.div>
+          </div>
+        )}
       </AnimatePresence>
     </div>
   );

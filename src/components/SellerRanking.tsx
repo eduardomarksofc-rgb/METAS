@@ -18,7 +18,12 @@ import {
   Building2,
   AlertTriangle,
   Zap,
-  CheckCircle2
+  CheckCircle2,
+  Copy,
+  Check,
+  FileText,
+  Send,
+  X
 } from 'lucide-react';
 
 export interface SellerRankingItem {
@@ -32,6 +37,7 @@ export interface SellerRankingItem {
   pctCrediario: number;
   percentMeta: number;
   canals: string[];
+  recordDay?: { data: string; formattedDate: string; valor: number } | null;
 }
 
 interface SellerRankingProps {
@@ -55,6 +61,35 @@ export default function SellerRanking({
 }: SellerRankingProps) {
   const [sortBy, setSortBy] = useState<SortOption>('percentMeta');
   const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  // Record Days Analysis for Store and Sellers
+  const recordDaysData = useMemo(() => {
+    const storeMap: Record<string, number> = {};
+    const sellerMap: Record<string, Record<string, number>> = {};
+
+    const monthRecs = recebimentos.filter(r => r.data.startsWith(mesSelecionado));
+    monthRecs.forEach(r => {
+      storeMap[r.data] = (storeMap[r.data] || 0) + (r.valor || 0);
+
+      const seller = vendedores.find(v => v.id === r.vendedorId);
+      if (seller) {
+        const key = seller.nome.trim();
+        if (!sellerMap[key]) sellerMap[key] = {};
+        sellerMap[key][r.data] = (sellerMap[key][r.data] || 0) + (r.valor || 0);
+      }
+    });
+
+    let bestStoreDay: { data: string; formattedDate: string; valor: number } | null = null;
+    Object.entries(storeMap).forEach(([date, val]) => {
+      const numVal = Number(val);
+      if (numVal > 0 && (!bestStoreDay || numVal > bestStoreDay.valor)) {
+        const [y, m, d] = date.split('-');
+        bestStoreDay = { data: date, formattedDate: `${d}/${m}/${y}`, valor: numVal };
+      }
+    });
+
+    return { bestStoreDay, sellerMap };
+  }, [recebimentos, vendedores, mesSelecionado]);
 
   // Consolidate salesperson performance for selected month
   const sellerStats = useMemo(() => {
@@ -109,6 +144,17 @@ export default function SellerRanking({
       const pctAVista = totalMix > 0 ? (item.aVistaVal / totalMix) * 100 : 0;
       const pctCrediario = totalMix > 0 ? (item.crediarioVal / totalMix) * 100 : 0;
 
+      // Find best day for this seller
+      const sellerDailySales = recordDaysData.sellerMap[item.vendedor.nome.trim()] || {};
+      let recordDay: { data: string; formattedDate: string; valor: number } | null = null;
+      Object.entries(sellerDailySales).forEach(([date, val]) => {
+        const numVal = Number(val);
+        if (numVal > 0 && (!recordDay || numVal > recordDay.valor)) {
+          const [y, m, d] = date.split('-');
+          recordDay = { data: date, formattedDate: `${d}/${m}/${y}`, valor: numVal };
+        }
+      });
+
       return {
         vendedor: item.vendedor,
         vendasVal: item.vendasVal,
@@ -119,7 +165,8 @@ export default function SellerRanking({
         pctAVista,
         pctCrediario,
         percentMeta,
-        canals: item.canals
+        canals: item.canals,
+        recordDay
       };
     });
 
@@ -137,7 +184,7 @@ export default function SellerRanking({
       }
       return 0;
     });
-  }, [vendedores, metas, recebimentos, mesSelecionado, sortBy]);
+  }, [vendedores, metas, recebimentos, mesSelecionado, sortBy, recordDaysData]);
 
   // Working days remaining for daily goal target calculation
   const remainingDays = useMemo(() => {
@@ -196,6 +243,126 @@ export default function SellerRanking({
     if (pct >= 80) return { bar: 'bg-gradient-to-r from-indigo-500 to-blue-500', badge: 'bg-indigo-50 text-indigo-700 border-indigo-200' };
     if (pct >= 50) return { bar: 'bg-gradient-to-r from-blue-500 to-cyan-500', badge: 'bg-blue-50 text-blue-700 border-blue-200' };
     return { bar: 'bg-gradient-to-r from-amber-500 to-rose-400', badge: 'bg-amber-50 text-amber-700 border-amber-200' };
+  };
+
+  // Seller Report Customization Modal State
+  const [selectedSellerForReport, setSelectedSellerForReport] = useState<SellerRankingItem | null>(null);
+  const [sellerReportTemplate, setSellerReportTemplate] = useState<'padrao' | 'motivacional' | 'crediario'>('padrao');
+  const [customSellerNote, setCustomSellerNote] = useState('');
+  const [customSellerYesterdaySale, setCustomSellerYesterdaySale] = useState<number | null>(null);
+  const [editableSellerReportText, setEditableSellerReportText] = useState('');
+  const [copiedSellerReport, setCopiedSellerReport] = useState(false);
+
+  // Yesterday date calculation (YYYY-MM-DD)
+  const yesterdayDateStr = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return d.toISOString().split('T')[0];
+  }, []);
+
+  const generateSellerReportText = (
+    item: SellerRankingItem,
+    template: 'padrao' | 'motivacional' | 'crediario',
+    noteStr?: string,
+    customOntemVal?: number | null
+  ) => {
+    const falta = Math.max(0, item.metaVal - item.vendasVal);
+    const dailyNeeded = remainingDays > 0 ? (falta / remainingDays) : 0;
+    const nomeMes = formatMonthFull(mesSelecionado);
+
+    const sellerIds = vendedores.filter(v => v.nome.trim() === item.vendedor.nome.trim()).map(v => v.id);
+    const calculatedOntem = recebimentos
+      .filter(r => sellerIds.includes(r.vendedorId) && r.data === yesterdayDateStr)
+      .reduce((acc, r) => acc + (r.valor || 0), 0);
+
+    const overrideVal = customOntemVal !== undefined ? customOntemVal : customSellerYesterdaySale;
+    const vendidoOntem = overrideVal !== null ? overrideVal : calculatedOntem;
+
+    const isDailyHit = falta <= 0 || (dailyNeeded > 0 && vendidoOntem >= dailyNeeded);
+    const emoji = isDailyHit ? '✅' : '😭';
+
+    let msg = '';
+
+    if (template === 'motivacional') {
+      msg += `🔥 *ACOMPANHAMENTO DIÁRIO - ${item.vendedor.nome.toUpperCase()}* 🚀\n`;
+      msg += `🗓️ Mês: ${nomeMes}\n\n`;
+    } else if (template === 'crediario') {
+      msg += `💳 *DESEMPENHO CREDIÁRIO & DIÁRIO - ${item.vendedor.nome.toUpperCase()}*\n`;
+      msg += `🗓️ Mês: ${nomeMes}\n\n`;
+    } else {
+      msg += `📊 *RELATÓRIO DIÁRIO DE VENDAS - ${item.vendedor.nome.toUpperCase()}*\n`;
+      msg += `🗓️ Mês: ${nomeMes}\n\n`;
+    }
+
+    msg += `🎯 *Meta Diária:* ${formatCurrency(dailyNeeded)}/dia\n`;
+    msg += `💰 *Vendido Ontem:* ${formatCurrency(vendidoOntem)} ${emoji}\n`;
+
+    if (isDailyHit) {
+      msg += `✅ *META DIÁRIA ATINGIDA!*\n`;
+    } else {
+      msg += `😭 *META DIÁRIA NÃO ATINGIDA*\n`;
+    }
+
+    if (falta > 0) {
+      msg += `📉 *Falta p/ Meta do Mês:* ${formatCurrency(falta)}\n`;
+    } else {
+      msg += `🎉 *META DO MÊS BATIDA! PARABÉNS!*\n`;
+    }
+
+    if (template === 'crediario') {
+      msg += `\n💳 *Mix de Vendas:*\n`;
+      msg += `• À Vista: ${formatCurrency(item.aVistaVal)} (${item.pctAVista.toFixed(0)}%)\n`;
+      msg += `• Crediário: ${formatCurrency(item.crediarioVal)} (${item.pctCrediario.toFixed(0)}%)\n`;
+    }
+
+    const finalNote = noteStr !== undefined ? noteStr : customSellerNote;
+    if (finalNote && finalNote.trim()) {
+      msg += `\n📌 *Recado do Gerente:*\n${finalNote.trim()}\n`;
+    }
+
+    return msg;
+  };
+
+  const handleOpenSellerReportModal = (item: SellerRankingItem) => {
+    setSelectedSellerForReport(item);
+    setCustomSellerNote('');
+    setCustomSellerYesterdaySale(null);
+    setSellerReportTemplate('padrao');
+    setEditableSellerReportText(generateSellerReportText(item, 'padrao', '', null));
+  };
+
+  const handleSelectSellerTemplate = (tmpl: 'padrao' | 'motivacional' | 'crediario') => {
+    if (!selectedSellerForReport) return;
+    setSellerReportTemplate(tmpl);
+    setEditableSellerReportText(generateSellerReportText(selectedSellerForReport, tmpl, customSellerNote, customSellerYesterdaySale));
+  };
+
+  const handleSellerNoteChange = (note: string) => {
+    if (!selectedSellerForReport) return;
+    setCustomSellerNote(note);
+    setEditableSellerReportText(generateSellerReportText(selectedSellerForReport, sellerReportTemplate, note, customSellerYesterdaySale));
+  };
+
+  const handleSellerYesterdaySaleChangeInModal = (val: number) => {
+    if (!selectedSellerForReport) return;
+    setCustomSellerYesterdaySale(val);
+    setEditableSellerReportText(generateSellerReportText(selectedSellerForReport, sellerReportTemplate, customSellerNote, val));
+  };
+
+  const handleCopySellerReport = () => {
+    navigator.clipboard.writeText(editableSellerReportText);
+    setCopiedSellerReport(true);
+    setTimeout(() => setCopiedSellerReport(false), 2200);
+  };
+
+  const handleSendSellerWhatsApp = () => {
+    if (!selectedSellerForReport) return;
+    const cleanPhone = selectedSellerForReport.vendedor.telefone ? selectedSellerForReport.vendedor.telefone.replace(/\D/g, '') : '';
+    const encodedMsg = encodeURIComponent(editableSellerReportText);
+    const url = cleanPhone
+      ? `https://api.whatsapp.com/send?phone=55${cleanPhone}&text=${encodedMsg}`
+      : `https://api.whatsapp.com/send?text=${encodedMsg}`;
+    window.open(url, '_blank');
   };
 
   const buildWhatsAppUrl = (item: SellerRankingItem) => {
@@ -303,6 +470,23 @@ export default function SellerRanking({
         </div>
       ) : (
         <>
+          {/* Store Record Day Banner */}
+          {recordDaysData.bestStoreDay && (
+            <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/80 p-3.5 px-4 rounded-2xl flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+              <div className="flex items-center gap-3">
+                <span className="p-2 rounded-xl bg-amber-500 text-white shadow-xs">
+                  <Crown className="w-5 h-5 fill-amber-100" />
+                </span>
+                <div>
+                  <span className="text-[10px] font-black text-amber-800 uppercase tracking-wider block">Recorde de Vendas da Loja no Mês</span>
+                  <p className="text-xs font-black text-slate-800">
+                    O maior dia da loja foi <strong className="text-amber-700">{recordDaysData.bestStoreDay.formattedDate}</strong> com total de <strong className="text-emerald-700">{formatCurrency(recordDaysData.bestStoreDay.valor)}</strong> 🚀
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Top 3 Visual Podium Cards */}
           {podiumTop3.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -362,6 +546,11 @@ export default function SellerRanking({
                             <span>•</span>
                             <span className="text-indigo-600 font-black">{item.canals.join(' / ')}</span>
                           </div>
+                          {item.recordDay && (
+                            <span className="inline-flex items-center gap-1 text-[9.5px] font-black text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200/80 mt-1">
+                              👑 Recorde: {item.recordDay.formattedDate} ({formatCurrency(item.recordDay.valor)})
+                            </span>
+                          )}
                         </div>
                       </div>
 
@@ -585,6 +774,19 @@ export default function SellerRanking({
                             </div>
                           </div>
 
+                          {/* Record Day Banner */}
+                          {item.recordDay && (
+                            <div className="bg-amber-50/90 border border-amber-200/90 p-2.5 px-3 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <span className="font-extrabold text-amber-950 flex items-center gap-1.5">
+                                <Crown className="w-4 h-4 text-amber-600 fill-amber-200 shrink-0" />
+                                Maior Dia de Vendas no Mês:
+                              </span>
+                              <span className="font-black text-amber-950 font-mono">
+                                Dia {item.recordDay.formattedDate} — <strong className="text-emerald-700">{formatCurrency(item.recordDay.valor)}</strong>
+                              </span>
+                            </div>
+                          )}
+
                           {/* Payment Mix Breakdown */}
                           <div className="bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200/60 space-y-2">
                             <div className="flex justify-between items-center text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider gap-2">
@@ -618,16 +820,17 @@ export default function SellerRanking({
                             )}
 
                             <div className="pt-2 flex justify-end">
-                              <a
-                                href={buildWhatsAppUrl(item)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={(e) => e.stopPropagation()}
-                                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-black shadow-xs transition-all cursor-pointer border border-emerald-400/30"
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleOpenSellerReportModal(item);
+                                }}
+                                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black shadow-xs transition-all cursor-pointer border border-transparent"
                               >
-                                <MessageSquare className="w-4 h-4 fill-white shrink-0" />
-                                <span className="truncate">Enviar Resumo do Vendedor via WhatsApp</span>
-                              </a>
+                                <MessageSquare className="w-4 h-4 shrink-0" />
+                                <span className="truncate">Personalizar & Enviar Resumo no WhatsApp</span>
+                              </button>
                             </div>
                           </div>
                         </motion.div>
@@ -640,6 +843,206 @@ export default function SellerRanking({
           </div>
         </>
       )}
+      {/* MODAL DE PERSONALIZAÇÃO E ENVIO DO RESUMO DO VENDEDOR */}
+      <AnimatePresence>
+        {selectedSellerForReport && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-md">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 15 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 15 }}
+              transition={{ type: 'spring', stiffness: 350, damping: 28 }}
+              className="bg-white rounded-3xl p-5 sm:p-6 shadow-2xl w-full max-w-2xl border border-slate-100 max-h-[92vh] flex flex-col justify-between overflow-hidden"
+            >
+              {/* Header */}
+              <div className="flex justify-between items-start pb-4 border-b border-slate-100">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="p-1.5 rounded-xl text-white font-bold text-xs shadow-xs"
+                      style={{ backgroundColor: selectedSellerForReport.vendedor.cor || '#6366f1' }}
+                    >
+                      {selectedSellerForReport.vendedor.nome.charAt(0).toUpperCase()}
+                    </span>
+                    <h3 className="text-lg font-black text-slate-800 tracking-tight">
+                      Relatório Individual: {selectedSellerForReport.vendedor.nome}
+                    </h3>
+                  </div>
+                  <p className="text-xs text-slate-400 font-medium">
+                    Personalize o resumo de desempenho, adicione uma dica do gerente e edite antes de enviar.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedSellerForReport(null)}
+                  className="p-1.5 hover:bg-slate-100 rounded-xl text-slate-400 transition-colors cursor-pointer border border-slate-100 shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Body Controls & Textarea */}
+              <div className="py-4 space-y-4 overflow-y-auto flex-1 pr-1">
+                {/* Template Selector Pills */}
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">
+                    Modelo de Mensagem:
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectSellerTemplate('padrao')}
+                      className={`p-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                        sellerReportTemplate === 'padrao'
+                          ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>Resumo Padrão</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSelectSellerTemplate('motivacional')}
+                      className={`p-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                        sellerReportTemplate === 'motivacional'
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                          : 'bg-indigo-50/50 text-indigo-700 border-indigo-100 hover:bg-indigo-100/60'
+                      }`}
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Foco & Meta</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSelectSellerTemplate('crediario')}
+                      className={`p-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                        sellerReportTemplate === 'crediario'
+                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                          : 'bg-emerald-50/50 text-emerald-700 border-emerald-100 hover:bg-emerald-100/60'
+                      }`}
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>Mix Crediário</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Custom Note Input */}
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">
+                    Recado do Gerente para {selectedSellerForReport.vendedor.nome}:
+                  </label>
+                  <input
+                    type="text"
+                    value={customSellerNote}
+                    onChange={(e) => handleSellerNoteChange(e.target.value)}
+                    placeholder="Ex: Excelente ritmo no balcão hoje! Vamos focar na venda casada!"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+
+                {/* Custom Yesterday Sale Input */}
+                <div className="space-y-1.5 bg-slate-50 p-3 rounded-2xl border border-slate-100 flex items-center justify-between gap-3">
+                  <div>
+                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider block">
+                      Vendas do Dia Anterior (Ontem):
+                    </label>
+                    <p className="text-[11px] text-slate-400 font-medium">
+                      Calculado automaticamente ou digite o valor realizado ontem por {selectedSellerForReport.vendedor.nome}:
+                    </p>
+                  </div>
+                  <input
+                    type="number"
+                    min="0"
+                    step="50"
+                    value={
+                      customSellerYesterdaySale !== null
+                        ? customSellerYesterdaySale
+                        : (() => {
+                            const sellerIds = vendedores.filter(v => v.nome.trim() === selectedSellerForReport.vendedor.nome.trim()).map(v => v.id);
+                            return recebimentos
+                              .filter(r => sellerIds.includes(r.vendedorId) && r.data === yesterdayDateStr)
+                              .reduce((acc, r) => acc + (r.valor || 0), 0);
+                          })()
+                    }
+                    onChange={(e) => handleSellerYesterdaySaleChangeInModal(Number(e.target.value) || 0)}
+                    placeholder="0"
+                    className="w-32 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-black text-right text-emerald-700 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 shadow-2xs shrink-0"
+                  />
+                </div>
+
+                {/* Editable Text Area */}
+                <div className="space-y-1.5">
+                  <div className="flex justify-between items-center">
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">
+                      Texto do Relatório (Editável):
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setEditableSellerReportText(generateSellerReportText(selectedSellerForReport, sellerReportTemplate, customSellerNote))}
+                      className="text-[10px] font-bold text-indigo-600 hover:underline cursor-pointer"
+                    >
+                      Restaurar Texto Gerado
+                    </button>
+                  </div>
+
+                  <textarea
+                    rows={9}
+                    value={editableSellerReportText}
+                    onChange={(e) => setEditableSellerReportText(e.target.value)}
+                    className="w-full bg-slate-900 text-slate-100 font-mono text-xs rounded-2xl p-4 border border-slate-800 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 leading-relaxed shadow-inner"
+                  />
+                </div>
+              </div>
+
+              {/* Footer Actions */}
+              <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => setSelectedSellerForReport(null)}
+                  className="px-4 py-2.5 rounded-xl font-bold text-xs text-slate-500 hover:bg-slate-100 transition-colors cursor-pointer w-full sm:w-auto text-center"
+                >
+                  Cancelar
+                </button>
+
+                <div className="flex items-center gap-2.5 w-full sm:w-auto">
+                  <button
+                    type="button"
+                    onClick={handleCopySellerReport}
+                    className="flex-1 sm:flex-initial px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer border border-slate-200"
+                  >
+                    {copiedSellerReport ? (
+                      <>
+                        <Check className="w-4 h-4 text-emerald-600" />
+                        <span className="text-emerald-700">Copiado!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-4 h-4" />
+                        <span>Copiar Texto</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSendSellerWhatsApp}
+                    className="flex-1 sm:flex-initial px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-xl flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 transition-all cursor-pointer active:scale-95"
+                  >
+                    <Send className="w-4 h-4" />
+                    <span>Enviar no WhatsApp</span>
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
     </div>
   );
 }

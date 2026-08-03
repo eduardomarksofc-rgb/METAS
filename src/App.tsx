@@ -36,6 +36,13 @@ function cleanData<T>(obj: T): any {
   return JSON.parse(JSON.stringify(obj, (key, value) => value === undefined ? null : value));
 }
 
+function getCurrentMonthString(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  return `${year}-${month}`;
+}
+
 export default function App() {
   // --- STATE ---
   const [vendedores, setVendedores] = useState<Vendedor[]>([]);
@@ -44,7 +51,7 @@ export default function App() {
   const [metasGerais, setMetasGerais] = useState<MetaGeral[]>([]);
   
   const [activeTab, setActiveTab] = useState<string>('dashboard');
-  const [mesSelecionado, setMesSelecionado] = useState<string>('2026-07');
+  const [mesSelecionado, setMesSelecionado] = useState<string>(() => getCurrentMonthString());
   const [isDataLoaded, setIsDataLoaded] = useState(false);
 
   // --- PWA INSTALL STATE & HANDLING ---
@@ -255,6 +262,22 @@ export default function App() {
     cleanupDatabase();
   }, [isDataLoaded, metas, recebimentos, metasGerais, vendedores]);
 
+  // --- AUTOMATIC NEW MONTH INITIALIZATION & SELECTION ---
+  useEffect(() => {
+    if (!isDataLoaded || vendedores.length === 0) return;
+
+    const currentMonth = getCurrentMonthString();
+    
+    // Check if the current month exists in metasGerais and has salesman metas
+    const hasMg = metasGerais.some(mg => mg.mes === currentMonth);
+    const hasSalesmanMetas = metas.some(m => m.mes === currentMonth);
+
+    if (!hasMg || !hasSalesmanMetas) {
+      console.log(`Novo mês iniciado (${currentMonth}). Inicializando mês no Firestore...`);
+      handleAddMonth(currentMonth, false);
+    }
+  }, [isDataLoaded, metasGerais, metas, vendedores]);
+
   // --- TRANSACTIONAL HANDLERS ---
 
   // Sellers
@@ -363,50 +386,126 @@ export default function App() {
     }
   };
 
-  const handleAddMonth = async (mes: string) => {
-    // Check if the month already exists
-    const monthExists = metasGerais.some(mg => mg.mes === mes) || metas.some(m => m.mes === mes);
-    if (monthExists) {
+  // Batch Save Daily Sales per Date (Fechamento do Dia)
+  const handleSaveBatchDailySales = async (dataStr: string, salesMap: Record<string, number>) => {
+    const mesStr = dataStr.substring(0, 7);
+    try {
+      const batch = writeBatch(db);
+
+      for (const [vendedorId, valor] of Object.entries(salesMap)) {
+        // Find existing receipt for this seller and exact date
+        const existing = recebimentos.find(r => r.vendedorId === vendedorId && r.data === dataStr);
+        if (existing) {
+          batch.set(doc(db, 'recebimentos', existing.id), cleanData({
+            ...existing,
+            valor,
+            descricao: `Venda Diária (${dataStr.split('-').reverse().join('/')})`
+          }));
+        } else {
+          const newId = `rec_${vendedorId}_${dataStr.replace(/-/g, '')}_${Date.now()}`;
+          const newRec: Recebimento = {
+            id: newId,
+            vendedorId,
+            data: dataStr,
+            valor,
+            descricao: `Venda Diária (${dataStr.split('-').reverse().join('/')})`,
+            formaPagamento: 'Pix'
+          };
+          batch.set(doc(db, 'recebimentos', newId), cleanData(newRec));
+        }
+
+        // Auto calculate and update month total in metas
+        const otherDaysSum = recebimentos
+          .filter(r => r.vendedorId === vendedorId && r.data.startsWith(mesStr) && r.data !== dataStr)
+          .reduce((sum, r) => sum + r.valor, 0);
+
+        const newMonthTotal = otherDaysSum + valor;
+        const metaObj = metas.find(m => m.vendedorId === vendedorId && m.mes === mesStr);
+
+        if (metaObj) {
+          batch.set(doc(db, 'metas', metaObj.id), cleanData({
+            ...metaObj,
+            valorRealizado: newMonthTotal
+          }));
+        } else {
+          const metaId = `meta_${vendedorId}_${mesStr.replace('-', '')}`;
+          batch.set(doc(db, 'metas', metaId), cleanData({
+            id: metaId,
+            vendedorId,
+            mes: mesStr,
+            valorMeta: 20000,
+            valorRealizado: newMonthTotal,
+            valorAVista: Math.round(newMonthTotal * 0.6),
+            valorCrediario: Math.round(newMonthTotal * 0.4)
+          }));
+        }
+      }
+
+      await batch.commit();
+    } catch (err) {
+      console.error("Error saving batch daily sales:", err);
+      handleFirestoreError(err, OperationType.WRITE, 'recebimentos/batch');
+      throw err;
+    }
+  };
+
+  const handleAddMonth = async (mes: string, isManual = true) => {
+    const hasMg = metasGerais.some(mg => mg.mes === mes);
+    const hasMetas = metas.some(m => m.mes === mes);
+
+    if (isManual && hasMg && hasMetas) {
       alert('Este mês já existe no sistema.');
       return;
     }
 
     try {
-      // Create new MetaGeral for the month with standard defaults
-      const mgId = `mg_${Date.now()}`;
-      const defaultMg: MetaGeral = {
-        id: mgId,
-        mes,
-        vendasMeta: 100000,
-        duplicatasMeta: 50000,
-        recebimentosMeta: 80000,
-        diasUteis: getDefaultWorkingDays(mes),
-        entradasCaixaRealizado: 0,
-        recebimentosCartaoRealizado: 0
-      };
-      await setDoc(doc(db, 'metasGerais', mgId), cleanData(defaultMg));
-
-      // Create empty/default Meta targets for each salesman
       const batch = writeBatch(db);
-      vendedores.forEach(v => {
-        const metaId = `meta_${v.id}_${mes.replace('-', '')}`;
-        const newMeta: Meta = {
-          id: metaId,
-          vendedorId: v.id,
+      let hasChanges = false;
+
+      if (!hasMg) {
+        const mgId = `mg_${Date.now()}`;
+        const defaultMg: MetaGeral = {
+          id: mgId,
           mes,
-          valorMeta: 20000, // Default 20k target
-          valorRealizado: 0,
-          valorAVista: 0,
-          valorCrediario: 0
+          vendasMeta: 100000,
+          duplicatasMeta: 50000,
+          recebimentosMeta: 80000,
+          diasUteis: getDefaultWorkingDays(mes),
+          entradasCaixaRealizado: 0,
+          recebimentosCartaoRealizado: 0
         };
-        batch.set(doc(db, 'metas', metaId), cleanData(newMeta));
+        batch.set(doc(db, 'metasGerais', mgId), cleanData(defaultMg));
+        hasChanges = true;
+      }
+
+      vendedores.forEach(v => {
+        const metaExists = metas.some(m => m.vendedorId === v.id && m.mes === mes);
+        if (!metaExists) {
+          const metaId = `meta_${v.id}_${mes.replace('-', '')}`;
+          const newMeta: Meta = {
+            id: metaId,
+            vendedorId: v.id,
+            mes,
+            valorMeta: 20000,
+            valorRealizado: 0,
+            valorAVista: 0,
+            valorCrediario: 0
+          };
+          batch.set(doc(db, 'metas', metaId), cleanData(newMeta));
+          hasChanges = true;
+        }
       });
-      await batch.commit();
+
+      if (hasChanges) {
+        await batch.commit();
+      }
 
       setMesSelecionado(mes);
     } catch (err) {
       console.error("Error creating new month:", err);
-      alert('Erro ao criar novo mês comercial.');
+      if (isManual) {
+        alert('Erro ao criar novo mês comercial.');
+      }
     }
   };
 
@@ -450,7 +549,7 @@ export default function App() {
         });
 
         await batch.commit();
-        setMesSelecionado('2026-07');
+        setMesSelecionado(getCurrentMonthString());
         setActiveTab('dashboard');
         alert('Banco de dados online redefinido com sucesso!');
       } catch (err) {
@@ -490,10 +589,13 @@ export default function App() {
           <SellersList
             vendedores={vendedores}
             metas={metas}
+            recebimentos={recebimentos}
             onAddVendedor={handleAddVendedor}
             onEditVendedor={handleEditVendedor}
             onDeleteVendedor={handleDeleteVendedor}
             onSetMeta={handleSetMeta}
+            onSaveBatchDailySales={handleSaveBatchDailySales}
+            onAddRecebimento={handleAddRecebimento}
             mesSelecionado={mesSelecionado}
             isMonthClosed={isMonthClosed}
           />
@@ -509,6 +611,7 @@ export default function App() {
             onAddRecebimento={handleAddRecebimento}
             onEditRecebimento={handleEditRecebimento}
             onDeleteRecebimento={handleDeleteRecebimento}
+            onSaveBatchDailySales={handleSaveBatchDailySales}
             mesSelecionado={mesSelecionado}
             setMesSelecionado={setMesSelecionado}
             isMonthClosed={isMonthClosed}

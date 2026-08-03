@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Vendedor, Recebimento, Meta, MetaGeral } from '../types';
-import { formatCurrency, formatMonthFull, getDefaultWorkingDays, getWorkingDaysRemaining } from '../utils';
+import { formatCurrency, formatMonth, formatMonthFull, getDefaultWorkingDays, getWorkingDaysRemaining } from '../utils';
 import SellerRanking from './SellerRanking';
 import { 
   TrendingUp, 
@@ -31,7 +31,8 @@ import {
   Plus,
   X,
   Compass,
-  ArrowRight
+  ArrowRight,
+  BarChart3
 } from 'lucide-react';
 
 interface DashboardOverviewProps {
@@ -62,6 +63,9 @@ export default function DashboardOverview({
   const [isMonthModalOpen, setIsMonthModalOpen] = useState(false);
   const [monthInput, setMonthInput] = useState('');
 
+  // Local state for 3-Month Chart View Mode
+  const [chartMode, setChartMode] = useState<'vendasMeta' | 'vendasRecebido' | 'todos'>('vendasMeta');
+
   // Extract all unique months from metas & metasGerais to populate the filter
   const mesesDisponiveis = useMemo(() => {
     const meses = new Set<string>();
@@ -71,6 +75,87 @@ export default function DashboardOverview({
     // Sort descending (newest first)
     return Array.from(meses).sort((a, b) => b.localeCompare(a));
   }, [metas, metasGerais]);
+
+  // 3-Month Comparison Analysis (Current month + 2 previous months)
+  const last3MonthsData = useMemo(() => {
+    if (!mesSelecionado) return [];
+
+    const [yearStr, monthStr] = mesSelecionado.split('-');
+    const currentYear = parseInt(yearStr, 10);
+    const currentMonthNum = parseInt(monthStr, 10);
+
+    const monthsToFetch: string[] = [];
+    for (let i = 2; i >= 0; i--) {
+      const date = new Date(currentYear, currentMonthNum - 1 - i, 1);
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      monthsToFetch.push(`${y}-${m}`);
+    }
+
+    const activeSellerIds = new Set(vendedores.map(v => v.id));
+
+    return monthsToFetch.map((mStr, idx) => {
+      const filteredMetas = metas.filter(m => m.mes === mStr && activeSellerIds.has(m.vendedorId));
+      const filteredRecebimentos = recebimentos.filter(r => r.data.startsWith(mStr) && activeSellerIds.has(r.vendedorId));
+      const metaGeralObj = metasGerais.find(mg => mg.mes === mStr);
+
+      const baseVendas = filteredMetas.reduce((sum, m) => sum + m.valorRealizado, 0);
+      const totalVendas = (metaGeralObj?.vendasRealizadoOverride !== undefined && metaGeralObj?.vendasRealizadoOverride !== null)
+        ? metaGeralObj.vendasRealizadoOverride
+        : baseVendas;
+
+      const totalMeta = filteredMetas.reduce((sum, m) => sum + m.valorMeta, 0);
+      const storeGoal = metaGeralObj?.vendasMeta || totalMeta || 0;
+
+      const baseRecebido = filteredRecebimentos.reduce((sum, r) => sum + r.valor, 0);
+      const entradasCaixa = metaGeralObj?.entradasCaixaRealizado || 0;
+      const recebimentosCartao = metaGeralObj?.recebimentosCartaoRealizado || 0;
+      const totalRecebidoCalculado = baseRecebido + entradasCaixa + recebimentosCartao;
+
+      const totalRecebido = (metaGeralObj?.recebimentosRealizadoOverride !== undefined && metaGeralObj?.recebimentosRealizadoOverride !== null)
+        ? metaGeralObj.recebimentosRealizadoOverride
+        : totalRecebidoCalculado;
+
+      const baseCrediario = filteredMetas.reduce((sum, m) => sum + (m.valorCrediario || 0), 0);
+      const totalCrediario = (metaGeralObj?.duplicatasRealizadoOverride !== undefined && metaGeralObj?.duplicatasRealizadoOverride !== null)
+        ? metaGeralObj.duplicatasRealizadoOverride
+        : baseCrediario;
+
+      const percentMeta = storeGoal > 0 ? (totalVendas / storeGoal) * 100 : 0;
+      const isCurrentMonth = mStr === mesSelecionado;
+
+      let growthPct = 0;
+      if (idx > 0) {
+        const prevMonthStr = monthsToFetch[idx - 1];
+        const prevMetas = metas.filter(m => m.mes === prevMonthStr && activeSellerIds.has(m.vendedorId));
+        const prevMg = metasGerais.find(mg => mg.mes === prevMonthStr);
+        const prevBase = prevMetas.reduce((sum, m) => sum + m.valorRealizado, 0);
+        const prevVendas = (prevMg?.vendasRealizadoOverride !== undefined && prevMg?.vendasRealizadoOverride !== null)
+          ? prevMg.vendasRealizadoOverride
+          : prevBase;
+
+        if (prevVendas > 0) {
+          growthPct = ((totalVendas - prevVendas) / prevVendas) * 100;
+        } else if (totalVendas > 0) {
+          growthPct = 100;
+        }
+      }
+
+      return {
+        mesKey: mStr,
+        label: formatMonthFull(mStr).split(' de ')[0],
+        shortLabel: formatMonth(mStr),
+        yearLabel: mStr.split('-')[0],
+        totalVendas,
+        storeGoal,
+        totalRecebido,
+        totalCrediario,
+        percentMeta,
+        isCurrentMonth,
+        growthPct
+      };
+    });
+  }, [mesSelecionado, vendedores, metas, recebimentos, metasGerais]);
 
   // Set default month if not set
   React.useEffect(() => {
@@ -827,6 +912,275 @@ export default function DashboardOverview({
               </span>
             </div>
           </motion.div>
+        </motion.div>
+      </AnimatePresence>
+
+      {/* Gráfico Comparativo dos Últimos 3 Meses */}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={`chart-3months-${mesSelecionado}`}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -12 }}
+          transition={{ duration: 0.35, ease: 'easeOut' }}
+          className="bg-white rounded-2xl sm:rounded-[28px] p-4 sm:p-6 border border-slate-200 shadow-sm space-y-5"
+        >
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="p-1.5 rounded-xl bg-indigo-50 text-indigo-600 shrink-0">
+                  <BarChart3 className="w-4 h-4 text-indigo-600" />
+                </span>
+                <h3 className="text-sm sm:text-base font-black text-slate-900 tracking-tight">
+                  Comparativo de Vendas (Últimos 3 Meses)
+                </h3>
+              </div>
+              <p className="text-slate-400 text-[10px] sm:text-xs font-bold uppercase tracking-wider">
+                Evolução do faturamento: <span className="text-indigo-600 font-black">{last3MonthsData[0]?.shortLabel || ''}</span> até <span className="text-indigo-600 font-black">{last3MonthsData[2]?.shortLabel || ''}</span>
+              </p>
+            </div>
+
+            {/* Filter mode pills */}
+            <div className="flex items-center gap-1 bg-slate-100/80 p-1 rounded-xl border border-slate-200/50 self-stretch sm:self-auto justify-center">
+              <button
+                type="button"
+                onClick={() => setChartMode('vendasMeta')}
+                className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all cursor-pointer ${
+                  chartMode === 'vendasMeta'
+                    ? 'bg-white text-indigo-700 shadow-2xs border border-slate-200/40'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                Vendas vs Meta
+              </button>
+              <button
+                type="button"
+                onClick={() => setChartMode('vendasRecebido')}
+                className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all cursor-pointer ${
+                  chartMode === 'vendasRecebido'
+                    ? 'bg-white text-indigo-700 shadow-2xs border border-slate-200/40'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                Vendas vs Recebido
+              </button>
+              <button
+                type="button"
+                onClick={() => setChartMode('todos')}
+                className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all cursor-pointer ${
+                  chartMode === 'todos'
+                    ? 'bg-white text-indigo-700 shadow-2xs border border-slate-200/40'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                Visão Completa
+              </button>
+            </div>
+          </div>
+
+          {/* 3 Summary Cards for each Month */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {last3MonthsData.map((m, idx) => (
+              <motion.div
+                key={m.mesKey}
+                onClick={() => setMesSelecionado(m.mesKey)}
+                whileHover={{ y: -2 }}
+                className={`p-3.5 rounded-2xl border transition-all cursor-pointer relative overflow-hidden ${
+                  m.isCurrentMonth
+                    ? 'bg-indigo-50/70 border-indigo-200/80 shadow-2xs ring-2 ring-indigo-500/20'
+                    : 'bg-slate-50/70 border-slate-200/70 hover:border-slate-300'
+                }`}
+              >
+                <div className="flex justify-between items-center mb-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <span className={`text-[11px] font-black uppercase ${m.isCurrentMonth ? 'text-indigo-900' : 'text-slate-700'}`}>
+                      {m.label} ({m.shortLabel.split('/')[1]})
+                    </span>
+                    {m.isCurrentMonth && (
+                      <span className="bg-indigo-600 text-white text-[8px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-wider">
+                        Atual
+                      </span>
+                    )}
+                  </div>
+
+                  {idx > 0 && m.growthPct !== 0 && (
+                    <span className={`text-[9px] font-black px-1.5 py-0.5 rounded-md flex items-center gap-0.5 ${
+                      m.growthPct >= 0 
+                        ? 'bg-emerald-100 text-emerald-800' 
+                        : 'bg-rose-100 text-rose-800'
+                    }`}>
+                      {m.growthPct >= 0 ? <TrendingUp className="w-2.5 h-2.5" /> : <TrendingDown className="w-2.5 h-2.5" />}
+                      {m.growthPct >= 0 ? '+' : ''}{m.growthPct.toFixed(1)}%
+                    </span>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  <span className="text-[9px] text-slate-400 font-bold uppercase tracking-wide block">Total Vendido</span>
+                  <div className="text-lg sm:text-xl font-black font-mono text-slate-900">
+                    {formatCurrency(m.totalVendas)}
+                  </div>
+                </div>
+
+                <div className="mt-2.5 pt-2 border-t border-slate-200/60 flex justify-between items-center text-[10px]">
+                  <span className="text-slate-400 font-medium">
+                    Meta: <strong className="text-slate-700 font-mono">{formatCurrency(m.storeGoal)}</strong>
+                  </span>
+                  <span className={`font-black font-mono ${
+                    m.percentMeta >= 100 ? 'text-emerald-600' : m.percentMeta >= 80 ? 'text-indigo-600' : 'text-amber-600'
+                  }`}>
+                    {m.percentMeta.toFixed(0)}%
+                  </span>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+
+          {/* Pure React Custom Interactive Bar Chart */}
+          {(() => {
+            const chartMax = Math.max(
+              ...last3MonthsData.flatMap(m => [m.totalVendas, m.storeGoal, m.totalRecebido]),
+              10000
+            ) * 1.15;
+
+            return (
+              <div className="pt-4 space-y-3">
+                {/* Visual Chart Bars Container */}
+                <div className="relative h-[220px] w-full bg-slate-50/50 rounded-2xl border border-slate-100 p-4 flex flex-col justify-between overflow-hidden">
+                  {/* Horizontal Grid lines */}
+                  <div className="absolute inset-x-0 top-4 bottom-8 flex flex-col justify-between pointer-events-none px-4">
+                    {[1, 0.75, 0.5, 0.25, 0].map((ratio, i) => (
+                      <div key={i} className="flex items-center gap-2 w-full">
+                        <span className="text-[9px] font-mono font-bold text-slate-400 w-12 text-right shrink-0">
+                          {ratio === 0 ? 'R$ 0' : ratio >= 1 ? `R$ ${(chartMax / 1000).toFixed(0)}k` : `R$ ${((chartMax * ratio) / 1000).toFixed(0)}k`}
+                        </span>
+                        <div className="h-px bg-slate-200/60 w-full" />
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Columns for the 3 Months */}
+                  <div className="relative z-10 h-full pl-14 pr-2 flex items-end justify-around gap-2 sm:gap-6 pt-2">
+                    {last3MonthsData.map((m) => {
+                      const vendasPct = Math.min((m.totalVendas / chartMax) * 100, 100);
+                      const goalPct = Math.min((m.storeGoal / chartMax) * 100, 100);
+                      const recebidoPct = Math.min((m.totalRecebido / chartMax) * 100, 100);
+
+                      const showRecebido = chartMode === 'vendasRecebido' || chartMode === 'todos';
+                      const showGoal = chartMode === 'vendasMeta' || chartMode === 'todos';
+
+                      return (
+                        <div 
+                          key={m.mesKey} 
+                          onClick={() => setMesSelecionado(m.mesKey)}
+                          className="group relative flex-1 h-full flex flex-col justify-end items-center cursor-pointer"
+                        >
+                          {/* Floating Tooltip on Hover */}
+                          <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute -top-16 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[10px] p-2.5 rounded-xl shadow-xl border border-slate-700 pointer-events-none z-30 whitespace-nowrap space-y-1 font-mono">
+                            <div className="font-bold font-sans text-indigo-300 border-b border-slate-800 pb-0.5">
+                              {m.label} ({m.shortLabel})
+                            </div>
+                            <div className="flex justify-between gap-3">
+                              <span className="text-slate-300">Vendas:</span>
+                              <strong className="text-indigo-400">{formatCurrency(m.totalVendas)}</strong>
+                            </div>
+                            <div className="flex justify-between gap-3">
+                              <span className="text-slate-300">Meta:</span>
+                              <strong className="text-amber-400">{formatCurrency(m.storeGoal)}</strong>
+                            </div>
+                            <div className="flex justify-between gap-3">
+                              <span className="text-slate-300">Recebido:</span>
+                              <strong className="text-emerald-400">{formatCurrency(m.totalRecebido)}</strong>
+                            </div>
+                          </div>
+
+                          {/* Goal Line Indicator */}
+                          {showGoal && (
+                            <div 
+                              className="absolute inset-x-0 border-t-2 border-dashed border-amber-500 z-20 flex justify-center transition-all duration-300"
+                              style={{ bottom: `${goalPct}%` }}
+                            >
+                              <span className="bg-amber-500 text-slate-950 font-black text-[8px] px-1.5 py-0.2 rounded-full font-mono -translate-y-1/2 shadow-2xs">
+                                Meta
+                              </span>
+                            </div>
+                          )}
+
+                          {/* Bars Container */}
+                          <div className="w-full max-w-[80px] flex items-end justify-center gap-1.5 h-full pb-1">
+                            {/* Vendas Bar */}
+                            <div className="flex-1 flex flex-col items-center h-full justify-end">
+                              <motion.div
+                                initial={{ height: 0 }}
+                                animate={{ height: `${vendasPct}%` }}
+                                transition={{ duration: 0.6, ease: 'easeOut' }}
+                                className={`w-full rounded-t-lg transition-all relative group-hover:brightness-110 ${
+                                  m.isCurrentMonth
+                                    ? 'bg-gradient-to-t from-indigo-700 to-indigo-500 shadow-md shadow-indigo-500/20'
+                                    : 'bg-gradient-to-t from-indigo-400 to-indigo-300'
+                                }`}
+                              >
+                                {vendasPct > 15 && (
+                                  <span className="text-[9px] font-black font-mono text-white text-center block pt-1 px-0.5 truncate">
+                                    {formatCurrency(m.totalVendas).split(',')[0]}
+                                  </span>
+                                )}
+                              </motion.div>
+                            </div>
+
+                            {/* Recebido Bar */}
+                            {showRecebido && (
+                              <div className="flex-1 flex flex-col items-center h-full justify-end">
+                                <motion.div
+                                  initial={{ height: 0 }}
+                                  animate={{ height: `${recebidoPct}%` }}
+                                  transition={{ duration: 0.6, ease: 'easeOut', delay: 0.1 }}
+                                  className="w-full bg-gradient-to-t from-emerald-600 to-emerald-400 rounded-t-lg transition-all group-hover:brightness-110 shadow-md shadow-emerald-500/20"
+                                >
+                                  {recebidoPct > 15 && (
+                                    <span className="text-[9px] font-black font-mono text-white text-center block pt-1 px-0.5 truncate">
+                                      {formatCurrency(m.totalRecebido).split(',')[0]}
+                                    </span>
+                                  )}
+                                </motion.div>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* X-Axis Month Label */}
+                          <div className="pt-2 text-center">
+                            <span className={`text-[11px] font-black block font-sans ${m.isCurrentMonth ? 'text-indigo-600 font-extrabold' : 'text-slate-600'}`}>
+                              {m.shortLabel}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Legend Footer */}
+                <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 pt-1 text-[11px] font-bold text-slate-600">
+                  <div className="flex items-center gap-2">
+                    <span className="w-3 h-3 rounded-md bg-indigo-600 inline-block shrink-0 shadow-2xs" />
+                    <span>Vendas Realizadas</span>
+                  </div>
+                  {(chartMode === 'vendasMeta' || chartMode === 'todos') && (
+                    <div className="flex items-center gap-2">
+                      <span className="w-4 h-0 border-t-2 border-dashed border-amber-500 inline-block shrink-0" />
+                      <span>Meta de Vendas</span>
+                    </div>
+                  )}
+                  {(chartMode === 'vendasRecebido' || chartMode === 'todos') && (
+                    <div className="flex items-center gap-2">
+                      <span className="w-3 h-3 rounded-md bg-emerald-500 inline-block shrink-0 shadow-2xs" />
+                      <span>Recebimentos</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
         </motion.div>
       </AnimatePresence>
 

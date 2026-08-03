@@ -31,7 +31,15 @@ import {
   Search,
   Trash2,
   Edit2,
-  MessageSquare
+  MessageSquare,
+  Copy,
+  Check,
+  FileText,
+  Send,
+  Share2,
+  Trophy,
+  Crown,
+  Award
 } from 'lucide-react';
 
 interface GerenteMaisProps {
@@ -43,6 +51,7 @@ interface GerenteMaisProps {
   onAddRecebimento: (recebimento: Omit<Recebimento, 'id'>) => void;
   onEditRecebimento: (recebimento: Recebimento) => void;
   onDeleteRecebimento: (id: string) => void;
+  onSaveBatchDailySales?: (dataStr: string, salesMap: Record<string, number>) => Promise<void>;
   mesSelecionado: string;
   setMesSelecionado: (mes: string) => void;
   isMonthClosed?: boolean;
@@ -57,6 +66,7 @@ export default function GerenteMais({
   onAddRecebimento,
   onEditRecebimento,
   onDeleteRecebimento,
+  onSaveBatchDailySales,
   mesSelecionado,
   setMesSelecionado,
   isMonthClosed
@@ -65,6 +75,147 @@ export default function GerenteMais({
   // States for Editing
   const [isEditing, setIsEditing] = useState(false);
   const [showLockConfirmModal, setShowLockConfirmModal] = useState(false);
+  
+  // --- DAILY SALES FEEDER STATE & RECORD DAYS CALCULATION ---
+  const [dailyEntryDate, setDailyEntryDate] = useState<string>(() => {
+    const today = new Date().toISOString().split('T')[0];
+    if (today.startsWith(mesSelecionado)) return today;
+    return `${mesSelecionado}-01`;
+  });
+
+  const [dailySalesMap, setDailySalesMap] = useState<Record<string, string>>({});
+  const [isSavingDailySales, setIsSavingDailySales] = useState(false);
+  const [showSaveDailySuccess, setShowSaveDailySuccess] = useState(false);
+
+  // Sync daily entry inputs when date changes or recebimentos update
+  useEffect(() => {
+    const map: Record<string, string> = {};
+    vendedores.forEach(v => {
+      const rec = recebimentos.find(r => r.vendedorId === v.id && r.data === dailyEntryDate);
+      map[v.id] = rec ? rec.valor.toString() : '';
+    });
+    setDailySalesMap(map);
+  }, [dailyEntryDate, vendedores, recebimentos]);
+
+  const handleSaveDailySalesBatch = async () => {
+    if (!onSaveBatchDailySales) return;
+    setIsSavingDailySales(true);
+    try {
+      const parsedMap: Record<string, number> = {};
+      vendedores.forEach(v => {
+        parsedMap[v.id] = parseFloat(dailySalesMap[v.id] || '0') || 0;
+      });
+      await onSaveBatchDailySales(dailyEntryDate, parsedMap);
+      setShowSaveDailySuccess(true);
+      setTimeout(() => setShowSaveDailySuccess(false), 3000);
+    } catch (e) {
+      console.error(e);
+      alert('Erro ao salvar vendas do dia.');
+    } finally {
+      setIsSavingDailySales(false);
+    }
+  };
+
+  // Record days calculations (Best store day and best day per seller)
+  const recordDaysAnalysis = useMemo(() => {
+    const activeSellerIds = new Set(vendedores.map(v => v.id));
+
+    // Filter recebimentos for the selected month
+    const monthRecebimentos = recebimentos.filter(r => r.data.startsWith(mesSelecionado) && activeSellerIds.has(r.vendedorId));
+
+    // Group store daily sales by date
+    const storeDailyTotals: Record<string, number> = {};
+    // Group seller daily sales by seller name and date
+    const sellerDailyTotals: Record<string, Record<string, number>> = {};
+
+    monthRecebimentos.forEach(r => {
+      const date = r.data;
+      storeDailyTotals[date] = (storeDailyTotals[date] || 0) + (r.valor || 0);
+
+      const seller = vendedores.find(v => v.id === r.vendedorId);
+      if (seller) {
+        const key = seller.nome.trim();
+        if (!sellerDailyTotals[key]) sellerDailyTotals[key] = {};
+        sellerDailyTotals[key][date] = (sellerDailyTotals[key][date] || 0) + (r.valor || 0);
+      }
+    });
+
+    // Best Store Day in Month
+    let bestStoreDay: { data: string; valor: number; formattedDate: string } | null = null;
+    Object.entries(storeDailyTotals).forEach(([date, val]) => {
+      if (val > 0 && (!bestStoreDay || val > bestStoreDay.valor)) {
+        const [y, m, d] = date.split('-');
+        bestStoreDay = {
+          data: date,
+          valor: val,
+          formattedDate: `${d}/${m}/${y}`
+        };
+      }
+    });
+
+    // Best Day per Seller in Month
+    const bestSellerDays: Array<{ sellerName: string; sellerColor: string; data: string; valor: number; formattedDate: string }> = [];
+
+    // Distinct seller names
+    const uniqueSellersMap = new Map<string, Vendedor>();
+    vendedores.forEach(v => {
+      if (!uniqueSellersMap.has(v.nome.trim())) {
+        uniqueSellersMap.set(v.nome.trim(), v);
+      }
+    });
+
+    uniqueSellersMap.forEach((seller, nameKey) => {
+      const datesObj = sellerDailyTotals[nameKey] || {};
+      let bestDay: { data: string; valor: number; formattedDate: string } | null = null;
+
+      Object.entries(datesObj).forEach(([date, val]) => {
+        if (val > 0 && (!bestDay || val > bestDay.valor)) {
+          const [y, m, d] = date.split('-');
+          bestDay = {
+            data: date,
+            valor: val,
+            formattedDate: `${d}/${m}/${y}`
+          };
+        }
+      });
+
+      bestSellerDays.push({
+        sellerName: seller.nome,
+        sellerColor: seller.cor || '#6366f1',
+        data: bestDay ? bestDay.data : 'Sem registros',
+        valor: bestDay ? bestDay.valor : 0,
+        formattedDate: bestDay ? bestDay.formattedDate : '—'
+      });
+    });
+
+    // History of days with sales recorded in selected month
+    const historyDates = Object.keys(storeDailyTotals)
+      .filter(d => storeDailyTotals[d] > 0)
+      .sort((a, b) => b.localeCompare(a))
+      .map(d => {
+        const [y, m, dayNum] = d.split('-');
+        let topSellerOnDay = '—';
+        let maxSellerVal = 0;
+        vendedores.forEach(v => {
+          const sellerName = v.nome.trim();
+          const vVal = sellerDailyTotals[sellerName]?.[d] || 0;
+          if (vVal > maxSellerVal) {
+            maxSellerVal = vVal;
+            topSellerOnDay = v.nome;
+          }
+        });
+
+        return {
+          data: d,
+          formattedDate: `${dayNum}/${m}/${y}`,
+          totalLoja: storeDailyTotals[d],
+          topSeller: topSellerOnDay,
+          topSellerVal: maxSellerVal
+        };
+      });
+
+    return { bestStoreDay, bestSellerDays, historyDates };
+  }, [recebimentos, vendedores, mesSelecionado]);
   
   // Form values
   const [editVendasMeta, setEditVendasMeta] = useState('');
@@ -260,36 +411,147 @@ export default function GerenteMais({
     return Array.from(map.values()).sort((a, b) => b.vendasVal - a.vendasVal);
   }, [vendedores, metas, mesSelecionado]);
 
-  const getWhatsAppUrl = () => {
+  // Custom Report Modal States & Generators
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [reportTemplate, setReportTemplate] = useState<'padrao' | 'motivacional' | 'compacto'>('padrao');
+  const [customReportNote, setCustomReportNote] = useState('');
+  const [editableReportText, setEditableReportText] = useState('');
+  const [copiedSuccess, setCopiedSuccess] = useState(false);
+
+  // Yesterday date calculation (YYYY-MM-DD)
+  const yesterdayDateStr = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return d.toISOString().split('T')[0];
+  }, []);
+
+  // Compute calculated yesterday sales per seller from recebimentos
+  const calculatedYesterdaySales = useMemo(() => {
+    const salesMap: Record<string, number> = {};
+    vendedores.forEach(v => {
+      const key = v.nome.trim();
+      const sellerIds = vendedores.filter(v2 => v2.nome.trim() === key).map(v2 => v2.id);
+      const sum = recebimentos
+        .filter(r => sellerIds.includes(r.vendedorId) && r.data === yesterdayDateStr)
+        .reduce((acc, r) => acc + (r.valor || 0), 0);
+      salesMap[key] = sum;
+    });
+    return salesMap;
+  }, [vendedores, recebimentos, yesterdayDateStr]);
+
+  // Optional overrides for yesterday sales per seller (entered in modal)
+  const [customYesterdaySales, setCustomYesterdaySales] = useState<Record<string, number>>({});
+
+  const getSellerYesterdaySale = (nome: string, overridesMap?: Record<string, number>) => {
+    const key = nome.trim();
+    if (overridesMap && overridesMap[key] !== undefined) {
+      return overridesMap[key];
+    }
+    if (customYesterdaySales[key] !== undefined) {
+      return customYesterdaySales[key];
+    }
+    return calculatedYesterdaySales[key] || 0;
+  };
+
+  const generateReportText = (
+    template: 'padrao' | 'motivacional' | 'compacto',
+    noteStr?: string,
+    overridesMap?: Record<string, number>
+  ) => {
     const nomeMes = formatMonthFull(mesSelecionado).split(' de ')[0].toUpperCase();
     const totalDiasRestantes = diasRestantes.length;
-
-    let text = `📊 *ACOMPANHAMENTO DE METAS - ${nomeMes}* 📊\n`;
-    text += `⏳ *Faltam ${totalDiasRestantes} dias úteis para o fechamento do mês*\n\n`;
-
-    // Sort sellers alphabetically
     const sortedSellers = [...rankingVendedores].sort((a, b) => a.vendedor.nome.localeCompare(b.vendedor.nome));
+
+    let text = '';
+
+    if (template === 'motivacional') {
+      text += `🚀 *ACOMPANHAMENTO DE METAS DIÁRIAS - ${nomeMes}* 🔥\n`;
+      text += `⚡ *Faltam ${totalDiasRestantes} dias úteis no mês! Foco total nos resultados!*\n\n`;
+    } else if (template === 'compacto') {
+      text += `📊 *METAS DIÁRIAS - ${nomeMes}* (${totalDiasRestantes} dias restantes)\n\n`;
+    } else {
+      text += `📊 *RELATÓRIO DE METAS DIÁRIAS - ${nomeMes}* 📊\n`;
+      text += `⏳ *Dias úteis restantes no mês:* ${totalDiasRestantes} dias\n\n`;
+    }
+
+    text += `👤 *EQUIPE DE VENDAS:*\n\n`;
+
+    let totalLojaVendidoOntem = 0;
 
     sortedSellers.forEach(s => {
       const faltaVal = Math.max(0, s.metaVal - s.vendasVal);
       const metaDiaria = (faltaVal > 0 && totalDiasRestantes > 0) ? (faltaVal / totalDiasRestantes) : 0;
 
-      text += `👤 *${s.vendedor.nome.toUpperCase()}*\n`;
-      text += `✅ Vendido: ${formatCurrency(s.vendasVal)}\n`;
-      text += `📉 Falta: ${formatCurrency(faltaVal)}\n`;
-      text += `🔥 Meta Diária: ${formatCurrency(metaDiaria)}\n\n`;
+      const vendidoOntem = getSellerYesterdaySale(s.vendedor.nome, overridesMap);
+      totalLojaVendidoOntem += vendidoOntem;
+
+      const isHit = faltaVal <= 0 || (metaDiaria > 0 && vendidoOntem >= metaDiaria);
+      const emoji = isHit ? '✅' : '😭';
+
+      text += `🔹 *${s.vendedor.nome.toUpperCase()}*\n`;
+      text += `   • Meta Diária: ${formatCurrency(metaDiaria)}/dia\n`;
+      text += `   • Vendido Ontem: ${formatCurrency(vendidoOntem)} ${emoji}\n`;
+      if (faltaVal > 0) {
+        text += `   • Falta p/ Meta: ${formatCurrency(faltaVal)}\n`;
+      } else {
+        text += `   • 🎉 *META DO MÊS BATIDA!*\n`;
+      }
+      text += `\n`;
     });
 
-    // Store total (LOJA)
     const lojaFalta = Math.max(0, finalValues.vendasMeta - finalValues.vendasRealizado);
     const lojaMetaDiaria = totalDiasRestantes > 0 ? (lojaFalta / totalDiasRestantes) : 0;
+    const isLojaHit = lojaFalta <= 0 || (lojaMetaDiaria > 0 && totalLojaVendidoOntem >= lojaMetaDiaria);
+    const lojaEmoji = isLojaHit ? '✅' : '😭';
 
-    text += `🏢 *LOJA*\n`;
-    text += `✅ Vendido: ${formatCurrency(finalValues.vendasRealizado)}\n`;
-    text += `📉 Falta: ${formatCurrency(lojaFalta)}\n`;
-    text += `🔥 Meta Diária: ${formatCurrency(lojaMetaDiaria)}\n`;
+    text += `🏢 *TOTAL DA LOJA:*\n`;
+    text += `• Meta Diária Loja: ${formatCurrency(lojaMetaDiaria)}/dia\n`;
+    text += `• Vendido Ontem Loja: ${formatCurrency(totalLojaVendidoOntem)} ${lojaEmoji}\n`;
+    if (lojaFalta > 0) {
+      text += `• Falta p/ Meta Loja: ${formatCurrency(lojaFalta)}\n`;
+    } else {
+      text += `• 🎉 *META GERAL BATIDA! CONGRATULAÇÕES!*\n`;
+    }
 
-    return `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+    const finalNote = noteStr !== undefined ? noteStr : customReportNote;
+    if (finalNote && finalNote.trim()) {
+      text += `\n📌 *Aviso da Gerência:*\n${finalNote.trim()}\n`;
+    }
+
+    return text;
+  };
+
+  const handleOpenReportModal = () => {
+    const text = generateReportText(reportTemplate, customReportNote);
+    setEditableReportText(text);
+    setShowReportModal(true);
+  };
+
+  const handleSelectTemplate = (tmpl: 'padrao' | 'motivacional' | 'compacto') => {
+    setReportTemplate(tmpl);
+    setEditableReportText(generateReportText(tmpl, customReportNote));
+  };
+
+  const handleNoteChange = (newNote: string) => {
+    setCustomReportNote(newNote);
+    setEditableReportText(generateReportText(reportTemplate, newNote));
+  };
+
+  const handleSellerYesterdaySaleChange = (sellerNome: string, val: number) => {
+    const newOverrides = { ...customYesterdaySales, [sellerNome.trim()]: val };
+    setCustomYesterdaySales(newOverrides);
+    setEditableReportText(generateReportText(reportTemplate, customReportNote, newOverrides));
+  };
+
+  const handleCopyReport = () => {
+    navigator.clipboard.writeText(editableReportText);
+    setCopiedSuccess(true);
+    setTimeout(() => setCopiedSuccess(false), 2200);
+  };
+
+  const handleSendWhatsApp = () => {
+    const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(editableReportText)}`;
+    window.open(whatsappUrl, '_blank');
   };
 
   const handleConfirmToggleLock = () => {
@@ -1054,16 +1316,15 @@ export default function GerenteMais({
                   )}
                 </div>
 
-                <div className="pt-4 border-t border-slate-100">
-                  <a
-                    href={getWhatsAppUrl()}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                <div className="pt-4 border-t border-slate-100 flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={handleOpenReportModal}
                     className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs py-3 px-4 rounded-xl shadow-xs hover:shadow-md active:scale-95 transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer border border-transparent"
                   >
                     <MessageSquare className="w-4 h-4 shrink-0" />
-                    Enviar p/ WhatsApp dos Vendedores
-                  </a>
+                    <span>Personalizar & Enviar Mensagem do Relatório</span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -1074,6 +1335,183 @@ export default function GerenteMais({
           </div>
 
         </div>
+      </div>
+
+      {/* SEÇÃO: ALIMENTAR VENDAS DIÁRIAS (FINAL DO DIA) E RECORDES */}
+      <div className="bg-white rounded-3xl border border-slate-100 p-6 shadow-xs space-y-6 mt-6">
+        
+        {/* Header */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="p-1.5 rounded-xl bg-amber-500 text-white shadow-xs">
+                <Calendar className="w-5 h-5 shrink-0" />
+              </span>
+              <h3 className="font-black text-slate-800 text-base">Alimentar Vendas Diárias e Recordes de Faturamento</h3>
+            </div>
+            <p className="text-xs text-slate-400">
+              Digite no final de cada dia quanto cada vendedor vendeu. Os totais diários ficam salvos e o sistema destaca o dia recorde da loja e de cada vendedor em <span className="font-extrabold text-slate-700">{formatMonthFull(mesSelecionado)}</span>.
+            </p>
+          </div>
+
+          {/* Record Highlights Badge */}
+          {recordDaysAnalysis.bestStoreDay && (
+            <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/80 p-3 px-4 rounded-2xl flex items-center gap-3 shadow-2xs">
+              <Trophy className="w-6 h-6 text-amber-600 shrink-0 fill-amber-200" />
+              <div>
+                <span className="text-[10px] font-black text-amber-800 uppercase tracking-wider block">Maior Dia de Vendas da Loja</span>
+                <span className="text-xs font-black text-slate-800">
+                  Dia <strong className="text-amber-700">{recordDaysAnalysis.bestStoreDay.formattedDate}</strong> — <strong className="text-emerald-700">{formatCurrency(recordDaysAnalysis.bestStoreDay.valor)}</strong>
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* 2-Column Split: Form to Feed Sales + Best Day Cards */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          
+          {/* Left Column (7 cols): Input Form for Selected Date */}
+          <div className="lg:col-span-7 bg-slate-50/70 p-5 rounded-2xl border border-slate-100 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200/60">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-black uppercase text-slate-700 tracking-wider">Selecione a Data de Lançamento:</span>
+              </div>
+              <input
+                type="date"
+                value={dailyEntryDate}
+                onChange={(e) => setDailyEntryDate(e.target.value)}
+                className="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-amber-500 shadow-2xs cursor-pointer"
+              />
+            </div>
+
+            <p className="text-[11px] text-slate-500 font-medium">
+              Valores vendidos no dia <strong className="text-slate-800 font-bold">{dailyEntryDate.split('-').reverse().join('/')}</strong> por cada vendedor:
+            </p>
+
+            {/* Seller Inputs List */}
+            <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
+              {vendedores.map((v) => {
+                const currentVal = dailySalesMap[v.id] || '';
+                return (
+                  <div key={v.id} className="bg-white p-3 rounded-2xl border border-slate-100 flex items-center justify-between gap-3 shadow-2xs">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div 
+                        className="w-8 h-8 rounded-xl text-white font-black text-xs flex items-center justify-center shrink-0 shadow-2xs"
+                        style={{ backgroundColor: v.cor || '#6366f1' }}
+                      >
+                        {v.nome.substring(0, 2).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-xs font-extrabold text-slate-800 block truncate">{v.nome}</span>
+                        <span className="text-[10px] text-slate-400 font-semibold block">{v.canal || 'Físico'}</span>
+                      </div>
+                    </div>
+
+                    <div className="relative shrink-0 w-36">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">R$</span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="50"
+                        value={currentVal}
+                        onChange={(e) => setDailySalesMap(prev => ({ ...prev, [v.id]: e.target.value }))}
+                        placeholder="0,00"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs font-black text-slate-800 text-right focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-amber-500 transition-all"
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Save Button */}
+            <div className="pt-2 flex items-center justify-between gap-3">
+              {showSaveDailySuccess && (
+                <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                  <span>Vendas salvas com sucesso!</span>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={handleSaveDailySalesBatch}
+                disabled={isSavingDailySales}
+                className="ml-auto bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-black text-xs py-2.5 px-5 rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-2 disabled:opacity-50"
+              >
+                <Save className="w-4 h-4" />
+                <span>{isSavingDailySales ? 'Salvando...' : `Salvar Vendas do Dia ${dailyEntryDate.split('-').reverse().join('/')}`}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Right Column (5 cols): Record Days list per Seller & Daily History */}
+          <div className="lg:col-span-5 space-y-4 flex flex-col justify-between">
+            
+            {/* Record Days per Seller */}
+            <div className="bg-slate-50/50 p-4 rounded-2xl border border-slate-100 space-y-3">
+              <div className="flex items-center gap-2 text-amber-700">
+                <Crown className="w-4 h-4 fill-amber-200" />
+                <h4 className="text-xs font-black uppercase tracking-wider">Recorde de Vendas por Vendedor (Melhor Dia)</h4>
+              </div>
+
+              <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
+                {recordDaysAnalysis.bestSellerDays.length === 0 ? (
+                  <p className="text-xs text-slate-400">Nenhum lançamento no mês ainda.</p>
+                ) : (
+                  recordDaysAnalysis.bestSellerDays.map((bs, idx) => (
+                    <div key={idx} className="bg-white p-2.5 px-3 rounded-xl border border-slate-100 flex items-center justify-between text-xs font-semibold">
+                      <div className="flex items-center gap-2">
+                        <span 
+                          className="w-2.5 h-2.5 rounded-full shrink-0" 
+                          style={{ backgroundColor: bs.sellerColor }}
+                        />
+                        <span className="font-bold text-slate-800">{bs.sellerName}</span>
+                      </div>
+                      {bs.valor > 0 ? (
+                        <div className="text-right">
+                          <span className="font-black text-emerald-700 block">{formatCurrency(bs.valor)}</span>
+                          <span className="text-[10px] text-slate-400 font-semibold block">Dia {bs.formattedDate}</span>
+                        </div>
+                      ) : (
+                        <span className="text-[10px] text-slate-400">Sem registros</span>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {/* History of Recorded Days in Month */}
+            <div className="bg-slate-50/50 p-4 rounded-2xl border border-slate-100 space-y-2">
+              <span className="text-[10px] font-black uppercase text-slate-500 tracking-wider block">Histórico de Dias Lançados no Mês ({recordDaysAnalysis.historyDates.length} dias):</span>
+              <div className="flex flex-wrap gap-1.5 max-h-[100px] overflow-y-auto pt-1">
+                {recordDaysAnalysis.historyDates.length === 0 ? (
+                  <p className="text-xs text-slate-400">Nenhum dia gravado neste mês.</p>
+                ) : (
+                  recordDaysAnalysis.historyDates.map(hd => (
+                    <button
+                      key={hd.data}
+                      type="button"
+                      onClick={() => setDailyEntryDate(hd.data)}
+                      className={`text-[10px] font-extrabold px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+                        dailyEntryDate === hd.data
+                          ? 'bg-amber-500 text-white border-amber-600 shadow-2xs'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                      }`}
+                      title={`Total Loja: ${formatCurrency(hd.totalLoja)} (Destaque: ${hd.topSeller})`}
+                    >
+                      {hd.formattedDate.substring(0, 5)} — {formatCurrency(hd.totalLoja)}
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+
       </div>
 
       {/* SEÇÃO: CONTROLE DE ENTRADAS (CAIXA E CARTÃO) - GERENTE+ */}
@@ -1495,6 +1933,199 @@ export default function GerenteMais({
                         <span>Sim, Encerrar Mês</span>
                       </>
                     )}
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* MODAL DE PERSONALIZAÇÃO E ENVIO DO RELATÓRIO */}
+      <AnimatePresence>
+        {showReportModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-md">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 15 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 15 }}
+              transition={{ type: 'spring', stiffness: 350, damping: 28 }}
+              className="bg-white rounded-3xl p-5 sm:p-6 shadow-2xl w-full max-w-2xl border border-slate-100 max-h-[92vh] flex flex-col justify-between overflow-hidden"
+            >
+              {/* Header */}
+              <div className="flex justify-between items-start pb-4 border-b border-slate-100">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="p-1.5 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100">
+                      <MessageSquare className="w-5 h-5" />
+                    </span>
+                    <h3 className="text-lg font-black text-slate-800 tracking-tight">
+                      Personalizar Relatório do Mês
+                    </h3>
+                  </div>
+                  <p className="text-xs text-slate-400 font-medium">
+                    Escolha um modelo, adicione um recado da gerência e edite o texto livremente antes de enviar.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowReportModal(false)}
+                  className="p-1.5 hover:bg-slate-100 rounded-xl text-slate-400 transition-colors cursor-pointer border border-slate-100 shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Body Controls & Textarea */}
+              <div className="py-4 space-y-4 overflow-y-auto flex-1 pr-1">
+                {/* Template Selector Pills */}
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">
+                    Modelo de Mensagem:
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectTemplate('padrao')}
+                      className={`p-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                        reportTemplate === 'padrao'
+                          ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>Completo</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSelectTemplate('motivacional')}
+                      className={`p-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                        reportTemplate === 'motivacional'
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                          : 'bg-indigo-50/50 text-indigo-700 border-indigo-100 hover:bg-indigo-100/60'
+                      }`}
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Motivacional</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSelectTemplate('compacto')}
+                      className={`p-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                        reportTemplate === 'compacto'
+                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                          : 'bg-emerald-50/50 text-emerald-700 border-emerald-100 hover:bg-emerald-100/60'
+                      }`}
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>Resumido</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Custom Note Input */}
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">
+                    Aviso / Recado da Gerência (Opcional):
+                  </label>
+                  <input
+                    type="text"
+                    value={customReportNote}
+                    onChange={(e) => handleNoteChange(e.target.value)}
+                    placeholder="Ex: Pessoal, reunião rápida no final do expediente para alinhar estratégias!"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+
+                {/* Adjust Yesterday's Sales Per Seller */}
+                <div className="space-y-2 bg-slate-50/80 p-3 rounded-2xl border border-slate-100">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider block">
+                    Ajustar Vendas de Ontem por Vendedor (R$):
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto pr-1">
+                    {rankingVendedores.map((s) => {
+                      const currentVal = getSellerYesterdaySale(s.vendedor.nome);
+                      return (
+                        <div key={s.vendedor.id} className="flex items-center justify-between gap-2 bg-white p-2 rounded-xl border border-slate-200/60 shadow-2xs">
+                          <span className="text-xs font-bold text-slate-700 truncate">{s.vendedor.nome}:</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="50"
+                            value={currentVal || ''}
+                            onChange={(e) => handleSellerYesterdaySaleChange(s.vendedor.nome, Number(e.target.value) || 0)}
+                            placeholder="0"
+                            className="w-24 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs font-black text-right text-emerald-700 focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Editable Text Area */}
+                <div className="space-y-1.5">
+                  <div className="flex justify-between items-center">
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">
+                      Texto da Mensagem (Editável):
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setEditableReportText(generateReportText(reportTemplate, customReportNote))}
+                      className="text-[10px] font-bold text-indigo-600 hover:underline cursor-pointer"
+                    >
+                      Restaurar Texto Gerado
+                    </button>
+                  </div>
+
+                  <textarea
+                    rows={10}
+                    value={editableReportText}
+                    onChange={(e) => setEditableReportText(e.target.value)}
+                    className="w-full bg-slate-900 text-slate-100 font-mono text-xs rounded-2xl p-4 border border-slate-800 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 leading-relaxed shadow-inner"
+                  />
+                </div>
+              </div>
+
+              {/* Footer Actions */}
+              <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowReportModal(false)}
+                  className="px-4 py-2.5 rounded-xl font-bold text-xs text-slate-500 hover:bg-slate-100 transition-colors cursor-pointer w-full sm:w-auto text-center"
+                >
+                  Fechar
+                </button>
+
+                <div className="flex items-center gap-2.5 w-full sm:w-auto">
+                  <button
+                    type="button"
+                    onClick={handleCopyReport}
+                    className="flex-1 sm:flex-initial px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer border border-slate-200"
+                  >
+                    {copiedSuccess ? (
+                      <>
+                        <Check className="w-4 h-4 text-emerald-600" />
+                        <span className="text-emerald-700">Copiado!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-4 h-4" />
+                        <span>Copiar Texto</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSendWhatsApp}
+                    className="flex-1 sm:flex-initial px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-xl flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 transition-all cursor-pointer active:scale-95"
+                  >
+                    <Send className="w-4 h-4" />
+                    <span>Enviar no WhatsApp</span>
                   </button>
                 </div>
               </div>
