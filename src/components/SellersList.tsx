@@ -169,7 +169,10 @@ export default function SellersList({
     if (today.startsWith(mesSelecionado)) return today;
     return `${mesSelecionado}-01`;
   });
-  const [batchSalesMap, setBatchSalesMap] = useState<Record<string, string>>({});
+  const [batchAVistaMap, setBatchAVistaMap] = useState<Record<string, string>>({});
+  const [batchCrediarioMap, setBatchCrediarioMap] = useState<Record<string, string>>({});
+  const [batchOnlineAVistaMap, setBatchOnlineAVistaMap] = useState<Record<string, string>>({});
+  const [batchOnlineCrediarioMap, setBatchOnlineCrediarioMap] = useState<Record<string, string>>({});
   const [batchClientesMap, setBatchClientesMap] = useState<Record<string, string>>({});
   const [batchCrediariosMap, setBatchCrediariosMap] = useState<Record<string, string>>({});
   const [isSavingBatch, setIsSavingBatch] = useState(false);
@@ -178,19 +181,32 @@ export default function SellersList({
   // Sync batch sales map when date changes or modal opens
   React.useEffect(() => {
     if (showBatchDailyModal) {
-      const salesMap: Record<string, string> = {};
+      const aVistaMap: Record<string, string> = {};
+      const crediarioMap: Record<string, string> = {};
+      const onlineAVistaMap: Record<string, string> = {};
+      const onlineCrediarioMap: Record<string, string> = {};
       const clientesMap: Record<string, string> = {};
       const crediariosMap: Record<string, string> = {};
 
       vendedores.forEach(v => {
         const rec = recebimentos.find(r => r.vendedorId === v.id && r.data === batchDailyDate);
-        salesMap[v.id] = rec ? rec.valor.toString() : '';
+        if (rec) {
+          if (v.canal === 'Online') {
+            onlineAVistaMap[v.id] = rec.valor > 0 ? rec.valor.toString() : '';
+          } else {
+            aVistaMap[v.id] = rec.valor > 0 ? rec.valor.toString() : '';
+          }
+        }
 
         const metaObj = metas.find(m => m.vendedorId === v.id && m.mes === mesSelecionado);
         clientesMap[v.id] = metaObj && metaObj.clientesAtendidos ? metaObj.clientesAtendidos.toString() : '';
         crediariosMap[v.id] = metaObj && metaObj.novosCrediarios ? metaObj.novosCrediarios.toString() : '';
       });
-      setBatchSalesMap(salesMap);
+
+      setBatchAVistaMap(aVistaMap);
+      setBatchCrediarioMap(crediarioMap);
+      setBatchOnlineAVistaMap(onlineAVistaMap);
+      setBatchOnlineCrediarioMap(onlineCrediarioMap);
       setBatchClientesMap(clientesMap);
       setBatchCrediariosMap(crediariosMap);
     }
@@ -209,27 +225,106 @@ export default function SellersList({
     setIsSavingBatch(true);
     try {
       const parsedMap: Record<string, number> = {};
+
       vendedores.forEach(v => {
-        parsedMap[v.id] = parseBrazilianCurrency(batchSalesMap[v.id] || '0');
+        const avF = parseBrazilianCurrency(batchAVistaMap[v.id] || '0');
+        const crF = parseBrazilianCurrency(batchCrediarioMap[v.id] || '0');
+        const avO = parseBrazilianCurrency(batchOnlineAVistaMap[v.id] || '0');
+        const crO = parseBrazilianCurrency(batchOnlineCrediarioMap[v.id] || '0');
 
         const clientsVal = parseInt(batchClientesMap[v.id] || '0') || 0;
         const credsVal = parseInt(batchCrediariosMap[v.id] || '0') || 0;
 
-        const currentMeta = metas.find(m => m.vendedorId === v.id && m.mes === mesSelecionado);
-        if (currentMeta) {
-          onSetMeta(
-            v.id,
-            mesSelecionado,
-            currentMeta.valorMeta,
-            currentMeta.valorRealizado,
-            currentMeta.valorAVista,
-            currentMeta.valorCrediario,
-            clientsVal > 0 ? clientsVal : currentMeta.clientesAtendidos,
-            currentMeta.metaTicketMedio || 150,
-            credsVal > 0 ? credsVal : currentMeta.novosCrediarios
-          );
+        // Check if seller has a distinct online profile
+        const onlineProfile = vendedores.find(
+          other => other.id !== v.id &&
+                   other.nome.trim().toLowerCase() === v.nome.trim().toLowerCase() &&
+                   other.canal === 'Online'
+        );
+
+        if (onlineProfile && v.canal === 'Físico') {
+          // Physical profile
+          const fisTotal = avF + crF;
+          if (fisTotal > 0) {
+            parsedMap[v.id] = (parsedMap[v.id] || 0) + fisTotal;
+            const currentMeta = metas.find(m => m.vendedorId === v.id && m.mes === mesSelecionado);
+            if (currentMeta) {
+              onSetMeta(
+                v.id,
+                mesSelecionado,
+                currentMeta.valorMeta,
+                currentMeta.valorRealizado + fisTotal,
+                (currentMeta.valorAVista || 0) + avF,
+                (currentMeta.valorCrediario || 0) + crF,
+                clientsVal > 0 ? clientsVal : currentMeta.clientesAtendidos,
+                currentMeta.metaTicketMedio || 150,
+                credsVal > 0 ? credsVal : currentMeta.novosCrediarios
+              );
+            }
+          }
+
+          // Online profile
+          const onlTotal = avO + crO;
+          if (onlTotal > 0) {
+            parsedMap[onlineProfile.id] = (parsedMap[onlineProfile.id] || 0) + onlTotal;
+            const onlineMeta = metas.find(m => m.vendedorId === onlineProfile.id && m.mes === mesSelecionado);
+            if (onlineMeta) {
+              onSetMeta(
+                onlineProfile.id,
+                mesSelecionado,
+                onlineMeta.valorMeta,
+                onlineMeta.valorRealizado + onlTotal,
+                (onlineMeta.valorAVista || 0) + avO,
+                (onlineMeta.valorCrediario || 0) + crO,
+                onlineMeta.clientesAtendidos,
+                onlineMeta.metaTicketMedio || 150,
+                onlineMeta.novosCrediarios
+              );
+            }
+          }
+        } else if (!onlineProfile) {
+          // Single profile handles both Físico and Online
+          const sellerTotal = avF + crF + avO + crO;
+          if (sellerTotal > 0 || clientsVal > 0 || credsVal > 0) {
+            parsedMap[v.id] = (parsedMap[v.id] || 0) + sellerTotal;
+            const currentMeta = metas.find(m => m.vendedorId === v.id && m.mes === mesSelecionado);
+            if (currentMeta) {
+              onSetMeta(
+                v.id,
+                mesSelecionado,
+                currentMeta.valorMeta,
+                currentMeta.valorRealizado + sellerTotal,
+                (currentMeta.valorAVista || 0) + (avF + avO),
+                (currentMeta.valorCrediario || 0) + (crF + crO),
+                clientsVal > 0 ? clientsVal : currentMeta.clientesAtendidos,
+                currentMeta.metaTicketMedio || 150,
+                credsVal > 0 ? credsVal : currentMeta.novosCrediarios
+              );
+            }
+          }
+        } else if (v.canal === 'Online') {
+          // Online profile iterated directly
+          const onlTotal = avO + crO + avF + crF;
+          if (onlTotal > 0 || clientsVal > 0 || credsVal > 0) {
+            parsedMap[v.id] = (parsedMap[v.id] || 0) + onlTotal;
+            const onlineMeta = metas.find(m => m.vendedorId === v.id && m.mes === mesSelecionado);
+            if (onlineMeta) {
+              onSetMeta(
+                v.id,
+                mesSelecionado,
+                onlineMeta.valorMeta,
+                onlineMeta.valorRealizado + onlTotal,
+                (onlineMeta.valorAVista || 0) + (avO + avF),
+                (onlineMeta.valorCrediario || 0) + (crO + crF),
+                clientsVal > 0 ? clientsVal : onlineMeta.clientesAtendidos,
+                onlineMeta.metaTicketMedio || 150,
+                credsVal > 0 ? credsVal : onlineMeta.novosCrediarios
+              );
+            }
+          }
         }
       });
+
       await onSaveBatchDailySales(batchDailyDate, parsedMap);
       setShowBatchSuccess(true);
       setTimeout(() => {
@@ -1752,14 +1847,23 @@ export default function SellersList({
                 </p>
 
                 {/* Seller Inputs List */}
-                <div className="space-y-3 max-h-[360px] overflow-y-auto pr-1">
+                <div className="space-y-3 max-h-[400px] overflow-y-auto pr-1">
                   {vendedores.map((v) => {
-                    const currentVal = batchSalesMap[v.id] || '';
+                    const currentAVF = batchAVistaMap[v.id] || '';
+                    const currentCrF = batchCrediarioMap[v.id] || '';
+                    const currentAVO = batchOnlineAVistaMap[v.id] || '';
+                    const currentCrO = batchOnlineCrediarioMap[v.id] || '';
                     const currentClientes = batchClientesMap[v.id] || '';
                     const currentCrediarios = batchCrediariosMap[v.id] || '';
 
+                    const totalSellerDay = parseBrazilianCurrency(currentAVF) +
+                                           parseBrazilianCurrency(currentCrF) +
+                                           parseBrazilianCurrency(currentAVO) +
+                                           parseBrazilianCurrency(currentCrO);
+
                     return (
-                      <div key={v.id} className="bg-slate-50/80 hover:bg-white p-3 rounded-2xl border border-slate-200/60 space-y-2 shadow-2xs transition-all">
+                      <div key={v.id} className="bg-slate-50/80 hover:bg-white p-3.5 rounded-2xl border border-slate-200/60 space-y-2.5 shadow-2xs transition-all">
+                        {/* Seller Header */}
                         <div className="flex items-center justify-between gap-3">
                           <div className="flex items-center gap-2.5 min-w-0">
                             <div 
@@ -1774,46 +1878,99 @@ export default function SellersList({
                             </div>
                           </div>
 
-                          <div className="relative shrink-0 w-32 sm:w-36">
-                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">R$</span>
-                            <input
-                              type="text"
-                              value={currentVal}
-                              onChange={(e) => setBatchSalesMap(prev => ({ ...prev, [v.id]: e.target.value }))}
-                              placeholder="Ex: 1.476,39"
-                              className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-1.5 text-xs font-black text-slate-800 text-right focus:outline-hidden focus:ring-2 focus:ring-amber-500 transition-all shadow-3xs"
-                            />
+                          {/* Total do Dia Badge */}
+                          <div className="text-right shrink-0">
+                            <span className="text-[9px] font-black uppercase text-slate-400 block tracking-wider">Total do Dia</span>
+                            <span className="text-xs font-black text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-lg border border-indigo-100/80 inline-block">
+                              {formatCurrency(totalSellerDay)}
+                            </span>
                           </div>
                         </div>
 
-                        {/* Sub-row for Clientes Atendidos & Novos Crediários */}
-                        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200/40 text-[10px]">
+                        {/* Grid de Lançamento por Modalidade */}
+                        <div className="space-y-2 pt-2 border-t border-slate-200/40">
+                          {/* Físico / Loja */}
                           <div>
-                            <label className="block font-extrabold text-slate-400 mb-0.5">
-                              Clientes Atendidos (mês)
-                            </label>
-                            <input
-                              type="number"
-                              min="0"
-                              value={currentClientes}
-                              onChange={(e) => setBatchClientesMap(prev => ({ ...prev, [v.id]: e.target.value }))}
-                              placeholder="Ex: 25"
-                              className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-amber-500 shadow-3xs"
-                            />
+                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-500 block mb-1">
+                              🛒 Vendas Loja / Físico
+                            </span>
+                            <div className="grid grid-cols-2 gap-2">
+                              <div>
+                                <label className="block text-[8.5px] font-bold text-slate-400 mb-0.5">À Vista (R$)</label>
+                                <input
+                                  type="text"
+                                  value={currentAVF}
+                                  onChange={(e) => setBatchAVistaMap(prev => ({ ...prev, [v.id]: e.target.value }))}
+                                  placeholder="Ex: 500,00"
+                                  className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-extrabold text-slate-800 focus:ring-2 focus:ring-indigo-500 shadow-3xs"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[8.5px] font-bold text-slate-400 mb-0.5">Crediário (R$)</label>
+                                <input
+                                  type="text"
+                                  value={currentCrF}
+                                  onChange={(e) => setBatchCrediarioMap(prev => ({ ...prev, [v.id]: e.target.value }))}
+                                  placeholder="Ex: 976,39"
+                                  className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-extrabold text-slate-800 focus:ring-2 focus:ring-indigo-500 shadow-3xs"
+                                />
+                              </div>
+                            </div>
                           </div>
 
+                          {/* Online */}
                           <div>
-                            <label className="block font-extrabold text-slate-400 mb-0.5">
-                              Novos Crediários (mês)
-                            </label>
-                            <input
-                              type="number"
-                              min="0"
-                              value={currentCrediarios}
-                              onChange={(e) => setBatchCrediariosMap(prev => ({ ...prev, [v.id]: e.target.value }))}
-                              placeholder="Ex: 5"
-                              className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-amber-500 shadow-3xs"
-                            />
+                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-500 block mb-1">
+                              🌐 Vendas Online
+                            </span>
+                            <div className="grid grid-cols-2 gap-2">
+                              <div>
+                                <label className="block text-[8.5px] font-bold text-slate-400 mb-0.5">À Vista Online (R$)</label>
+                                <input
+                                  type="text"
+                                  value={currentAVO}
+                                  onChange={(e) => setBatchOnlineAVistaMap(prev => ({ ...prev, [v.id]: e.target.value }))}
+                                  placeholder="Ex: 250,00"
+                                  className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-extrabold text-slate-800 focus:ring-2 focus:ring-amber-500 shadow-3xs"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[8.5px] font-bold text-slate-400 mb-0.5">Crediário Online (R$)</label>
+                                <input
+                                  type="text"
+                                  value={currentCrO}
+                                  onChange={(e) => setBatchOnlineCrediarioMap(prev => ({ ...prev, [v.id]: e.target.value }))}
+                                  placeholder="Ex: 300,00"
+                                  className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-extrabold text-slate-800 focus:ring-2 focus:ring-amber-500 shadow-3xs"
+                                />
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Clientes Atendidos & Crediários Novos */}
+                          <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200/30">
+                            <div>
+                              <label className="block text-[8.5px] font-bold text-slate-400 mb-0.5">Clientes Atendidos (mês)</label>
+                              <input
+                                type="number"
+                                min="0"
+                                value={currentClientes}
+                                onChange={(e) => setBatchClientesMap(prev => ({ ...prev, [v.id]: e.target.value }))}
+                                placeholder="Ex: 25"
+                                className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-extrabold text-slate-800 focus:ring-2 focus:ring-amber-500 shadow-3xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[8.5px] font-bold text-slate-400 mb-0.5">Novos Crediários (mês)</label>
+                              <input
+                                type="number"
+                                min="0"
+                                value={currentCrediarios}
+                                onChange={(e) => setBatchCrediariosMap(prev => ({ ...prev, [v.id]: e.target.value }))}
+                                placeholder="Ex: 5"
+                                className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-amber-500 shadow-3xs"
+                              />
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -1831,7 +1988,13 @@ export default function SellersList({
                   </div>
                 ) : (
                   <span className="text-[10px] font-bold text-slate-400 hidden sm:block">
-                    Total lançado: {formatCurrency(Number(Object.values(batchSalesMap).reduce((acc: number, curr) => acc + (parseFloat(String(curr)) || 0), 0)))}
+                    Total lançado: {formatCurrency(vendedores.reduce((acc, v) => {
+                      const avF = parseBrazilianCurrency(batchAVistaMap[v.id] || '0');
+                      const crF = parseBrazilianCurrency(batchCrediarioMap[v.id] || '0');
+                      const avO = parseBrazilianCurrency(batchOnlineAVistaMap[v.id] || '0');
+                      const crO = parseBrazilianCurrency(batchOnlineCrediarioMap[v.id] || '0');
+                      return acc + avF + crF + avO + crO;
+                    }, 0))}
                   </span>
                 )}
 

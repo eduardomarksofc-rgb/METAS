@@ -348,18 +348,28 @@ export default function SellerRanking({
     const crediarioBonus = calculateCrediarioBonus(item.novosCrediarios);
     const totalExtraBonus = tmInfo.bonus + crediarioBonus;
 
-    if (item.clientesAtendidos > 0 || item.novosCrediarios > 0 || totalExtraBonus > 0) {
-      msg += `\n🏅 *Métricas & Premiações Extra:*\n`;
-      if (item.clientesAtendidos > 0) {
-        msg += `• Ticket Médio: ${formatCurrency(tmInfo.ticketMedio)} (${item.clientesAtendidos} atendimentos)\n`;
-      }
-      if (item.novosCrediarios > 0) {
-        msg += `• Novos Crediários: ${item.novosCrediarios} aberturas\n`;
-      }
-      if (totalExtraBonus > 0) {
-        msg += `🎁 *Bônus Extra Conquistado:* ${formatCurrency(totalExtraBonus)}\n`;
+    msg += `\n🏅 *Métricas de Qualidade & Bonificação:*\n`;
+    msg += `• Meta Inicial do Ticket Médio: ${formatCurrency(item.metaTicketMedio)}\n`;
+    if (item.clientesAtendidos > 0) {
+      msg += `• Ticket Médio Realizado: ${formatCurrency(tmInfo.ticketMedio)} (${item.clientesAtendidos} atendimentos)\n`;
+    } else {
+      msg += `• Ticket Médio Realizado: R$ 0,00 (0 atendimentos)\n`;
+    }
+    msg += `• Novos Crediários Abertos: ${item.novosCrediarios} abertura(s)\n`;
+
+    if (totalExtraBonus > 0) {
+      msg += `🎁 *Bônus Extra Acumulado:* ${formatCurrency(totalExtraBonus)} 🎉\n`;
+      msg += `🚀 *Falta pouco! Continue no foco para garantir e aumentar ainda mais a sua bonificação!*\n`;
+    } else {
+      if (item.metaTicketMedio > 0 && tmInfo.ticketMedio > 0 && tmInfo.ticketMedio < item.metaTicketMedio) {
+        const faltaTM = item.metaTicketMedio - tmInfo.ticketMedio;
+        msg += `💪 *Falta pouco!* Faltam apenas ${formatCurrency(faltaTM)} no seu Ticket Médio para liberar a bonificação!\n`;
+      } else {
+        msg += `💪 *Falta pouco para você atingir os objetivos e garantir a sua bonificação extra!*\n`;
       }
     }
+
+    msg += `\n⚠️ *Lembrete Importante:* Para que as bonificações extras (Ticket Médio e Crediário) sejam liberadas, a LOJA precisa bater as 3 Metas Principais: Venda, Crediário e Recebimento! 🎯\n`;
 
     const finalNote = noteStr !== undefined ? noteStr : customSellerNote;
     if (finalNote && finalNote.trim()) {
@@ -433,6 +443,34 @@ export default function SellerRanking({
     msg += `\n💳 *Mix de Vendas:*\n`;
     msg += `• À Vista: ${formatCurrency(item.aVistaVal)} (${item.pctAVista.toFixed(0)}%)\n`;
     msg += `• Crediário: ${formatCurrency(item.crediarioVal)} (${item.pctCrediario.toFixed(0)}%)\n`;
+
+    // Ticket Médio & Crediário Extra Metrics & Bonuses
+    const tmInfo = calculateTicketMedioBonus(item.vendasVal, item.clientesAtendidos, item.metaTicketMedio);
+    const crediarioBonus = calculateCrediarioBonus(item.novosCrediarios);
+    const totalExtraBonus = tmInfo.bonus + crediarioBonus;
+
+    msg += `\n🏅 *Métricas de Qualidade & Bonificação:*\n`;
+    msg += `• Meta Inicial do Ticket Médio: ${formatCurrency(item.metaTicketMedio)}\n`;
+    if (item.clientesAtendidos > 0) {
+      msg += `• Ticket Médio Realizado: ${formatCurrency(tmInfo.ticketMedio)} (${item.clientesAtendidos} atendimentos)\n`;
+    } else {
+      msg += `• Ticket Médio Realizado: R$ 0,00 (0 atendimentos)\n`;
+    }
+    msg += `• Novos Crediários Abertos: ${item.novosCrediarios} abertura(s)\n`;
+
+    if (totalExtraBonus > 0) {
+      msg += `🎁 *Bônus Extra Acumulado:* ${formatCurrency(totalExtraBonus)} 🎉\n`;
+      msg += `🚀 *Falta pouco! Continue no foco para garantir e aumentar ainda mais a sua bonificação!*\n`;
+    } else {
+      if (item.metaTicketMedio > 0 && tmInfo.ticketMedio > 0 && tmInfo.ticketMedio < item.metaTicketMedio) {
+        const faltaTM = item.metaTicketMedio - tmInfo.ticketMedio;
+        msg += `💪 *Falta pouco!* Faltam apenas ${formatCurrency(faltaTM)} no seu Ticket Médio para liberar a bonificação!\n`;
+      } else {
+        msg += `💪 *Falta pouco para você atingir os objetivos e garantir a sua bonificação extra!*\n`;
+      }
+    }
+
+    msg += `\n⚠️ *Lembrete Importante:* Para que as bonificações extras (Ticket Médio e Crediário) sejam liberadas, a LOJA precisa bater as 3 Metas Principais: Venda, Crediário e Recebimento! 🎯\n`;
 
     if (item.pctAVista >= 50 && (item.aVistaVal + item.crediarioVal) > 0) {
       msg += `\n💡 *Dica:* Seu % À Vista está em ${item.pctAVista.toFixed(0)}%. Tente ofertar mais o Crediário para equilibrar seu resultado! 💪`;
