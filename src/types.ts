@@ -37,6 +37,9 @@ export interface Meta {
   valorRealizado: number;
   valorAVista: number; // Cash / immediate payment
   valorCrediario: number; // Store credit / installment
+  clientesAtendidos?: number; // Total clients served in the month
+  metaTicketMedio?: number; // Target average ticket value (default 150)
+  novosCrediarios?: number; // Total new credit account openings in the month
 }
 
 export interface MetaGeral {

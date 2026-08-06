@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Vendedor, Meta, Recebimento } from '../types';
-import { formatCurrency, formatMonthFull, parseBrazilianCurrency } from '../utils';
+import { 
+  formatCurrency, 
+  formatMonthFull, 
+  parseBrazilianCurrency,
+  calculateTicketMedioBonus,
+  calculateCrediarioBonus
+} from '../utils';
 import { 
   Users, 
   Plus, 
@@ -30,7 +36,12 @@ import {
   Flame,
   Zap,
   MessageSquare,
-  Lock
+  Lock,
+  UserCheck,
+  CreditCard,
+  Trophy,
+  Gift,
+  Percent
 } from 'lucide-react';
 
 interface SellersListProps {
@@ -40,7 +51,17 @@ interface SellersListProps {
   onAddVendedor: (vendedor: Omit<Vendedor, 'id'>) => void;
   onEditVendedor: (vendedor: Vendedor) => void;
   onDeleteVendedor: (id: string | string[]) => void;
-  onSetMeta: (vendedorId: string, mes: string, valorMeta: number, valorRealizado: number, valorAVista: number, valorCrediario: number) => void;
+  onSetMeta: (
+    vendedorId: string, 
+    mes: string, 
+    valorMeta: number, 
+    valorRealizado: number, 
+    valorAVista: number, 
+    valorCrediario: number,
+    clientesAtendidos?: number,
+    metaTicketMedio?: number,
+    novosCrediarios?: number
+  ) => void;
   onSaveBatchDailySales?: (dataStr: string, salesMap: Record<string, number>) => Promise<void>;
   onAddRecebimento?: (recebimento: Omit<Recebimento, 'id'>) => void;
   mesSelecionado: string;
@@ -149,20 +170,31 @@ export default function SellersList({
     return `${mesSelecionado}-01`;
   });
   const [batchSalesMap, setBatchSalesMap] = useState<Record<string, string>>({});
+  const [batchClientesMap, setBatchClientesMap] = useState<Record<string, string>>({});
+  const [batchCrediariosMap, setBatchCrediariosMap] = useState<Record<string, string>>({});
   const [isSavingBatch, setIsSavingBatch] = useState(false);
   const [showBatchSuccess, setShowBatchSuccess] = useState(false);
 
   // Sync batch sales map when date changes or modal opens
   React.useEffect(() => {
     if (showBatchDailyModal) {
-      const map: Record<string, string> = {};
+      const salesMap: Record<string, string> = {};
+      const clientesMap: Record<string, string> = {};
+      const crediariosMap: Record<string, string> = {};
+
       vendedores.forEach(v => {
         const rec = recebimentos.find(r => r.vendedorId === v.id && r.data === batchDailyDate);
-        map[v.id] = rec ? rec.valor.toString() : '';
+        salesMap[v.id] = rec ? rec.valor.toString() : '';
+
+        const metaObj = metas.find(m => m.vendedorId === v.id && m.mes === mesSelecionado);
+        clientesMap[v.id] = metaObj && metaObj.clientesAtendidos ? metaObj.clientesAtendidos.toString() : '';
+        crediariosMap[v.id] = metaObj && metaObj.novosCrediarios ? metaObj.novosCrediarios.toString() : '';
       });
-      setBatchSalesMap(map);
+      setBatchSalesMap(salesMap);
+      setBatchClientesMap(clientesMap);
+      setBatchCrediariosMap(crediariosMap);
     }
-  }, [showBatchDailyModal, batchDailyDate, vendedores, recebimentos]);
+  }, [showBatchDailyModal, batchDailyDate, vendedores, recebimentos, metas, mesSelecionado]);
 
   const handleOpenBatchModal = () => {
     if (isMonthClosed) {
@@ -178,7 +210,25 @@ export default function SellersList({
     try {
       const parsedMap: Record<string, number> = {};
       vendedores.forEach(v => {
-        parsedMap[v.id] = parseFloat(batchSalesMap[v.id] || '0') || 0;
+        parsedMap[v.id] = parseBrazilianCurrency(batchSalesMap[v.id] || '0');
+
+        const clientsVal = parseInt(batchClientesMap[v.id] || '0') || 0;
+        const credsVal = parseInt(batchCrediariosMap[v.id] || '0') || 0;
+
+        const currentMeta = metas.find(m => m.vendedorId === v.id && m.mes === mesSelecionado);
+        if (currentMeta) {
+          onSetMeta(
+            v.id,
+            mesSelecionado,
+            currentMeta.valorMeta,
+            currentMeta.valorRealizado,
+            currentMeta.valorAVista,
+            currentMeta.valorCrediario,
+            clientsVal > 0 ? clientsVal : currentMeta.clientesAtendidos,
+            currentMeta.metaTicketMedio || 150,
+            credsVal > 0 ? credsVal : currentMeta.novosCrediarios
+          );
+        }
       });
       await onSaveBatchDailySales(batchDailyDate, parsedMap);
       setShowBatchSuccess(true);
@@ -203,21 +253,29 @@ export default function SellersList({
   const [canal, setCanal] = useState<'Físico' | 'Online'>('Físico');
 
   // Form Fields - Meta (Físico / Single Channel)
-  const [valorMeta, setValorMeta] = useState<number>(15000);
-  const [valorAVista, setValorAVista] = useState<number>(0);
-  const [valorCrediario, setValorCrediario] = useState<number>(0);
+  const [valorMetaStr, setValorMetaStr] = useState<string>('15000');
+  const [valorAVistaStr, setValorAVistaStr] = useState<string>('0');
+  const [valorCrediarioStr, setValorCrediarioStr] = useState<string>('0');
 
   const [metaMes, setMetaMes] = useState(mesSelecionado || '2026-07');
 
   // Form Fields - Quick Add Venda do Dia
   const [valorAVistaLancamento, setValorAVistaLancamento] = useState<string>('');
   const [valorCrediarioLancamento, setValorCrediarioLancamento] = useState<string>('');
+  const [clientesLancamento, setClientesLancamento] = useState<string>('');
+  const [novosCrediariosLancamento, setNovosCrediariosLancamento] = useState<string>('');
+  const [metaTicketMedioLancamento, setMetaTicketMedioLancamento] = useState<string>('150');
   const [canalLancamento, setCanalLancamento] = useState<'Físico' | 'Online'>('Físico');
   const [dataLancamento, setDataLancamento] = useState<string>(() => {
     const today = new Date().toISOString().split('T')[0];
     if (today.startsWith(mesSelecionado)) return today;
     return `${mesSelecionado}-01`;
   });
+
+  // Form Fields - Meta Modal
+  const [metaTicketMedioInputStr, setMetaTicketMedioInputStr] = useState<string>('150');
+  const [clientesAtendidosMetaInput, setClientesAtendidosMetaInput] = useState<number>(0);
+  const [novosCrediariosMetaInput, setNovosCrediariosMetaInput] = useState<number>(0);
 
   const handleOpenAddForm = () => {
     setNome('');
@@ -249,9 +307,12 @@ export default function SellersList({
     if (!v) return;
 
     const existingMeta = metas.find(m => m.vendedorId === v.id && m.mes === metaMes);
-    setValorMeta(existingMeta ? existingMeta.valorMeta : 15000);
-    setValorAVista(existingMeta ? (existingMeta.valorAVista || 0) : 0);
-    setValorCrediario(existingMeta ? (existingMeta.valorCrediario || 0) : 0);
+    setValorMetaStr(existingMeta ? existingMeta.valorMeta.toString() : '15000');
+    setValorAVistaStr(existingMeta ? (existingMeta.valorAVista || 0).toString() : '0');
+    setValorCrediarioStr(existingMeta ? (existingMeta.valorCrediario || 0).toString() : '0');
+    setMetaTicketMedioInputStr(existingMeta?.metaTicketMedio ? existingMeta.metaTicketMedio.toString() : '150');
+    setClientesAtendidosMetaInput(existingMeta?.clientesAtendidos || 0);
+    setNovosCrediariosMetaInput(existingMeta?.novosCrediarios || 0);
 
     setShowMetaForm({
       vendedorId: v.id,
@@ -267,6 +328,12 @@ export default function SellersList({
 
     setValorAVistaLancamento('');
     setValorCrediarioLancamento('');
+    setClientesLancamento('');
+    setNovosCrediariosLancamento('');
+
+    const existingMetaObj = metas.find(m => m.vendedorId === vendedorId && m.mes === mesSelecionado);
+    setMetaTicketMedioLancamento(existingMetaObj?.metaTicketMedio ? existingMetaObj.metaTicketMedio.toString() : '150');
+
     const today = new Date().toISOString().split('T')[0];
     if (today.startsWith(mesSelecionado)) {
       setDataLancamento(today);
@@ -328,8 +395,23 @@ export default function SellersList({
 
     const vObj = vendedores.find(v => v.id === showMetaForm.vendedorId);
     if (vObj) {
-      const totalReal = valorAVista + valorCrediario;
-      onSetMeta(vObj.id, showMetaForm.mes, valorMeta, totalReal, valorAVista, valorCrediario);
+      const vMetaVal = parseBrazilianCurrency(valorMetaStr);
+      const vAVistaVal = parseBrazilianCurrency(valorAVistaStr);
+      const vCrediarioVal = parseBrazilianCurrency(valorCrediarioStr);
+      const vMetaTMVal = parseBrazilianCurrency(metaTicketMedioInputStr) || 150;
+      const totalReal = vAVistaVal + vCrediarioVal;
+
+      onSetMeta(
+        vObj.id, 
+        showMetaForm.mes, 
+        vMetaVal, 
+        totalReal, 
+        vAVistaVal, 
+        vCrediarioVal,
+        clientesAtendidosMetaInput,
+        vMetaTMVal,
+        novosCrediariosMetaInput
+      );
     }
 
     setShowMetaForm(null);
@@ -341,9 +423,13 @@ export default function SellersList({
 
     const addAV = parseBrazilianCurrency(valorAVistaLancamento);
     const addCr = parseBrazilianCurrency(valorCrediarioLancamento);
+    const addClientes = parseInt(clientesLancamento) || 0;
+    const addNovosCreds = parseInt(novosCrediariosLancamento) || 0;
+    const targetMetaTM = parseBrazilianCurrency(metaTicketMedioLancamento) || 150;
+
     const totalAdd = addAV + addCr;
 
-    if (totalAdd <= 0) {
+    if (totalAdd <= 0 && addClientes <= 0 && addNovosCreds <= 0) {
       setShowQuickAdd(null);
       return;
     }
@@ -368,10 +454,15 @@ export default function SellersList({
       const valorMetaVal = existingMetaObj ? existingMetaObj.valorMeta : 15000;
       const currentAVista = existingMetaObj ? (existingMetaObj.valorAVista || 0) : 0;
       const currentCrediario = existingMetaObj ? (existingMetaObj.valorCrediario || 0) : 0;
+      const currentClientes = existingMetaObj ? (existingMetaObj.clientesAtendidos || 0) : 0;
+      const currentNovosCreds = existingMetaObj ? (existingMetaObj.novosCrediarios || 0) : 0;
 
       const novoAVista = currentAVista + addAV;
       const novoCrediario = currentCrediario + addCr;
       const novoRealizado = novoAVista + novoCrediario;
+
+      const newClientesTotal = currentClientes + addClientes;
+      const newNovosCredsTotal = currentNovosCreds + addNovosCreds;
 
       // 1. Update monthly meta
       onSetMeta(
@@ -380,11 +471,14 @@ export default function SellersList({
         valorMetaVal,
         novoRealizado,
         novoAVista,
-        novoCrediario
+        novoCrediario,
+        newClientesTotal,
+        targetMetaTM,
+        newNovosCredsTotal
       );
 
       // 2. Also register daily sale for the specified date
-      if (onAddRecebimento || onSaveBatchDailySales) {
+      if (totalAdd > 0 && (onAddRecebimento || onSaveBatchDailySales)) {
         const existingRec = recebimentos.find(r => r.vendedorId === targetId && r.data === dataLancamento);
         const newDailyVal = (existingRec ? existingRec.valor : 0) + totalAdd;
         
@@ -412,9 +506,10 @@ export default function SellersList({
     if (!v) return;
 
     const existingMeta = metas.find(m => m.vendedorId === v.id && m.mes === mes);
-    setValorMeta(existingMeta ? existingMeta.valorMeta : 15000);
-    setValorAVista(existingMeta ? (existingMeta.valorAVista || 0) : 0);
-    setValorCrediario(existingMeta ? (existingMeta.valorCrediario || 0) : 0);
+    setValorMetaStr(existingMeta ? existingMeta.valorMeta.toString() : '15000');
+    setValorAVistaStr(existingMeta ? (existingMeta.valorAVista || 0).toString() : '0');
+    setValorCrediarioStr(existingMeta ? (existingMeta.valorCrediario || 0).toString() : '0');
+    setMetaTicketMedioInputStr(existingMeta?.metaTicketMedio ? existingMeta.metaTicketMedio.toString() : '150');
 
     setShowMetaForm(prev => prev ? {
       ...prev,
@@ -906,6 +1001,86 @@ export default function SellersList({
                             </div>
                           </div>
 
+                          {/* Indicadores de Ticket Médio e Aberturas de Crediário */}
+                          {(() => {
+                            const clientsCount = item.metaObj?.clientesAtendidos || 0;
+                            const metaTM = item.metaObj?.metaTicketMedio || 150;
+                            const novosCreds = item.metaObj?.novosCrediarios || 0;
+
+                            const ticketBonusInfo = calculateTicketMedioBonus(item.realizadoVal, clientsCount, metaTM);
+                            const crediarioBonusVal = calculateCrediarioBonus(novosCreds);
+                            const totalBonusVal = ticketBonusInfo.bonus + crediarioBonusVal;
+
+                            return (
+                              <div className="pt-2.5 border-t border-slate-100 space-y-2.5">
+                                <div className="flex justify-between items-center">
+                                  <span className="text-[8.5px] font-black text-slate-500 uppercase tracking-wider flex items-center gap-1">
+                                    <Trophy className="w-3 h-3 text-amber-500" />
+                                    Métricas de Desempenho & Premiações Extra
+                                  </span>
+                                  {totalBonusVal > 0 && (
+                                    <span className="text-[8.5px] font-black px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 flex items-center gap-1">
+                                      <Gift className="w-3 h-3 text-emerald-600" />
+                                      + {formatCurrency(totalBonusVal)} no Mês
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2">
+                                  {/* Ticket Médio Box */}
+                                  <div className="bg-white p-2.5 rounded-xl border border-slate-100 space-y-1">
+                                    <div className="flex items-center justify-between">
+                                      <span className="text-[8px] font-extrabold text-slate-400 uppercase tracking-wider">Ticket Médio</span>
+                                      <span className="text-[8px] font-extrabold text-slate-400">Meta R$ {metaTM.toFixed(0)}</span>
+                                    </div>
+                                    <p className="text-xs font-black text-slate-800">
+                                      {formatCurrency(ticketBonusInfo.ticketMedio)}
+                                    </p>
+                                    <p className="text-[8.5px] text-slate-500 font-medium flex items-center gap-1">
+                                      <UserCheck className="w-2.5 h-2.5 text-indigo-500" />
+                                      {clientsCount} cliente{clientsCount === 1 ? '' : 's'} atendido{clientsCount === 1 ? '' : 's'}
+                                    </p>
+                                    {ticketBonusInfo.bonus > 0 ? (
+                                      <div className="mt-1 bg-amber-50 border border-amber-200/80 rounded-lg p-1 text-[8px] font-black text-amber-800 flex items-center gap-1">
+                                        <Trophy className="w-2.5 h-2.5 text-amber-600 shrink-0" />
+                                        <span>+{ticketBonusInfo.percentAbove.toFixed(0)}% Meta | Bônus {formatCurrency(ticketBonusInfo.bonus)}</span>
+                                      </div>
+                                    ) : (
+                                      <div className="mt-1 text-[7.5px] text-slate-400 font-medium italic">
+                                        Atingindo +10% da meta ganha R$ 50,00
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  {/* Novos Crediários Box */}
+                                  <div className="bg-white p-2.5 rounded-xl border border-slate-100 space-y-1">
+                                    <div className="flex items-center justify-between">
+                                      <span className="text-[8px] font-extrabold text-slate-400 uppercase tracking-wider">Crediários Novos</span>
+                                      <span className="text-[8px] font-extrabold text-indigo-600">Novos Clientes</span>
+                                    </div>
+                                    <p className="text-xs font-black text-slate-800 flex items-baseline gap-1">
+                                      {novosCreds} <span className="text-[9px] font-extrabold text-slate-500">aberturas</span>
+                                    </p>
+                                    <p className="text-[8.5px] text-slate-500 font-medium flex items-center gap-1">
+                                      <CreditCard className="w-2.5 h-2.5 text-emerald-500" />
+                                      Bônus: <strong className="text-emerald-700">{formatCurrency(crediarioBonusVal)}</strong>
+                                    </p>
+                                    {novosCreds >= 6 ? (
+                                      <div className="mt-1 bg-emerald-50 border border-emerald-200/80 rounded-lg p-1 text-[8px] font-black text-emerald-800 flex items-center gap-1">
+                                        <Sparkles className="w-2.5 h-2.5 text-emerald-600 shrink-0" />
+                                        <span>Premiação ativa ({formatCurrency(crediarioBonusVal)})</span>
+                                      </div>
+                                    ) : (
+                                      <div className="mt-1 text-[7.5px] text-slate-400 font-medium italic">
+                                        De 6 a 19 aberturas gera bonificação
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })()}
+
                           {/* Add Daily Sale Interactive Action button */}
                           <div className="pt-2.5 border-t border-slate-100">
                             <motion.button
@@ -1143,15 +1318,60 @@ export default function SellersList({
                         <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-bold">R$</span>
                         <input
                           id="meta-valor"
-                          type="number"
+                          type="text"
                           required
-                          min="0"
-                          value={valorMeta === 0 ? '' : valorMeta}
-                          onChange={(e) => setValorMeta(Number(e.target.value))}
-                          placeholder="Ex: 15000"
+                          value={valorMetaStr}
+                          onChange={(e) => setValorMetaStr(e.target.value)}
+                          placeholder="Ex: 15.000,00"
                           className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3.5 py-2.5 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:outline-hidden text-slate-800 font-extrabold shadow-3xs"
                         />
                       </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label htmlFor="meta-ticket-medio" className="block text-[9px] font-black text-slate-400 uppercase tracking-wider mb-1">Meta Ticket Médio (R$)</label>
+                        <div className="relative">
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-bold">R$</span>
+                          <input
+                            id="meta-ticket-medio"
+                            type="text"
+                            value={metaTicketMedioInputStr}
+                            onChange={(e) => setMetaTicketMedioInputStr(e.target.value)}
+                            placeholder="Ex: 1.476,39"
+                            className="w-full bg-white border border-slate-200 rounded-xl pl-8 pr-2.5 py-2 text-xs focus:ring-2 focus:ring-indigo-500/20 text-slate-800 font-extrabold shadow-3xs"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label htmlFor="meta-clientes" className="block text-[9px] font-black text-slate-400 uppercase tracking-wider mb-1">Clientes Atendidos</label>
+                        <input
+                          id="meta-clientes"
+                          type="number"
+                          min="0"
+                          value={clientesAtendidosMetaInput || ''}
+                          onChange={(e) => setClientesAtendidosMetaInput(Number(e.target.value))}
+                          placeholder="Ex: 50"
+                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-indigo-500/20 text-slate-800 font-extrabold shadow-3xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="meta-novos-crediarios" className="block text-[9px] font-black text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-between">
+                        <span>Novos Crediários (Aberturas)</span>
+                        <span className="text-[8px] text-indigo-600 font-extrabold lowercase">bonificação ativa</span>
+                      </label>
+                      <input
+                        id="meta-novos-crediarios"
+                        type="number"
+                        min="0"
+                        value={novosCrediariosMetaInput || ''}
+                        onChange={(e) => setNovosCrediariosMetaInput(Number(e.target.value))}
+                        placeholder="Ex: 10 novos clientes"
+                        className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-indigo-500/20 text-slate-800 font-extrabold shadow-3xs"
+                      />
                     </div>
 
                     <div>
@@ -1160,12 +1380,11 @@ export default function SellersList({
                         <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-bold">R$</span>
                         <input
                           id="meta-avista"
-                          type="number"
+                          type="text"
                           required
-                          min="0"
-                          value={valorAVista}
-                          onChange={(e) => setValorAVista(Number(e.target.value))}
-                          placeholder="Ex: 8000"
+                          value={valorAVistaStr}
+                          onChange={(e) => setValorAVistaStr(e.target.value)}
+                          placeholder="Ex: 8.000,00"
                           className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3.5 py-2.5 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:outline-hidden text-slate-800 font-extrabold shadow-3xs"
                         />
                       </div>
@@ -1177,12 +1396,11 @@ export default function SellersList({
                         <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-bold">R$</span>
                         <input
                           id="meta-crediario"
-                          type="number"
+                          type="text"
                           required
-                          min="0"
-                          value={valorCrediario}
-                          onChange={(e) => setValorCrediario(Number(e.target.value))}
-                          placeholder="Ex: 7000"
+                          value={valorCrediarioStr}
+                          onChange={(e) => setValorCrediarioStr(e.target.value)}
+                          placeholder="Ex: 7.000,00"
                           className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3.5 py-2.5 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:outline-hidden text-slate-800 font-extrabold shadow-3xs"
                         />
                       </div>
@@ -1190,7 +1408,7 @@ export default function SellersList({
 
                     <div className="pt-2.5 border-t border-indigo-100 flex justify-between items-center text-xs">
                       <span className="font-extrabold text-slate-500">Realizado Comercial Total:</span>
-                      <span className="font-black text-indigo-600">{formatCurrency(valorAVista + valorCrediario)}</span>
+                      <span className="font-black text-indigo-600">{formatCurrency(parseBrazilianCurrency(valorAVistaStr) + parseBrazilianCurrency(valorCrediarioStr))}</span>
                     </div>
                   </div>
 
@@ -1329,7 +1547,129 @@ export default function SellersList({
                         />
                       </div>
                     </div>
+
+                    {/* Clientes Atendidos e Aberturas de Crediários neste lançamento */}
+                    <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200/40">
+                      <div>
+                        <label htmlFor="quick-clientes" className="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1">
+                          Clientes Atendidos (+)
+                        </label>
+                        <input
+                          id="quick-clientes"
+                          type="number"
+                          min="0"
+                          value={clientesLancamento}
+                          onChange={(e) => setClientesLancamento(e.target.value)}
+                          placeholder="Ex: 3"
+                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-black text-slate-800 focus:ring-2 focus:ring-indigo-500/20 shadow-3xs"
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="quick-novos-crediarios" className="block text-[9px] font-black text-slate-500 uppercase tracking-wider mb-1">
+                          Novos Crediários (+)
+                        </label>
+                        <input
+                          id="quick-novos-crediarios"
+                          type="number"
+                          min="0"
+                          value={novosCrediariosLancamento}
+                          onChange={(e) => setNovosCrediariosLancamento(e.target.value)}
+                          placeholder="Ex: 1"
+                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-black text-slate-800 focus:ring-2 focus:ring-indigo-500/20 shadow-3xs"
+                        />
+                      </div>
+                    </div>
                   </div>
+
+                  {/* Meta de Ticket Médio Target */}
+                  <div>
+                    <label htmlFor="quick-meta-tm" className="block text-[9px] font-black text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-between">
+                      <span>Meta do Ticket Médio do Vendedor (R$)</span>
+                      <span className="text-[8px] text-amber-600 font-extrabold lowercase">usada no cálculo de bônus</span>
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-bold">R$</span>
+                      <input
+                        id="quick-meta-tm"
+                        type="text"
+                        value={metaTicketMedioLancamento}
+                        onChange={(e) => setMetaTicketMedioLancamento(e.target.value)}
+                        placeholder="Ex: 1.476,39"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3.5 py-2 text-xs font-extrabold text-slate-800 focus:ring-2 focus:ring-amber-500/20 shadow-3xs"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Dynamic Projections Box */}
+                  {(() => {
+                    const targetId = showQuickAdd.vendedorId;
+                    const currentMetaObj = metas.find(m => m.vendedorId === targetId && m.mes === mesSelecionado);
+                    
+                    const addAV = parseBrazilianCurrency(valorAVistaLancamento);
+                    const addCr = parseBrazilianCurrency(valorCrediarioLancamento);
+                    const addTotal = addAV + addCr;
+                    const addClients = parseInt(clientesLancamento) || 0;
+                    const addNovosCreds = parseInt(novosCrediariosLancamento) || 0;
+
+                    const curRealized = currentMetaObj?.valorRealizado || 0;
+                    const curClients = currentMetaObj?.clientesAtendidos || 0;
+                    const curNovosCreds = currentMetaObj?.novosCrediarios || 0;
+                    const targetTM = parseBrazilianCurrency(metaTicketMedioLancamento) || 150;
+
+                    const projRealized = curRealized + addTotal;
+                    const projClients = curClients + addClients;
+                    const projNovosCreds = curNovosCreds + addNovosCreds;
+
+                    const projTicketInfo = calculateTicketMedioBonus(projRealized, projClients, targetTM);
+                    const projCrediarioBonus = calculateCrediarioBonus(projNovosCreds);
+                    const projTotalBonus = projTicketInfo.bonus + projCrediarioBonus;
+
+                    return (
+                      <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200/70 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[9px] font-black uppercase text-slate-500 tracking-wider flex items-center gap-1">
+                            <Trophy className="w-3.5 h-3.5 text-amber-500" />
+                            Projeção do Mês com este Lançamento:
+                          </span>
+                          {projTotalBonus > 0 && (
+                            <span className="text-[9px] font-black text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full border border-emerald-300">
+                              + {formatCurrency(projTotalBonus)} Bônus
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 text-xs">
+                          <div className="bg-white p-2 rounded-xl border border-slate-100 space-y-0.5">
+                            <span className="text-[8px] font-extrabold text-slate-400 uppercase block">Ticket Médio Projetado</span>
+                            <p className="font-black text-slate-800 text-xs">
+                              {formatCurrency(projTicketInfo.ticketMedio)}
+                            </p>
+                            <span className="text-[8px] font-bold text-slate-500 block">
+                              ({projClients} cliente{projClients === 1 ? '' : 's'})
+                            </span>
+                            {projTicketInfo.bonus > 0 ? (
+                              <div className="text-[7.5px] font-extrabold text-amber-700 mt-0.5">
+                                🏆 Bônus: {formatCurrency(projTicketInfo.bonus)} (+{projTicketInfo.percentAbove.toFixed(0)}%)
+                              </div>
+                            ) : (
+                              <div className="text-[7.5px] text-slate-400 font-medium">Meta: {formatCurrency(targetTM)}</div>
+                            )}
+                          </div>
+
+                          <div className="bg-white p-2 rounded-xl border border-slate-100 space-y-0.5">
+                            <span className="text-[8px] font-extrabold text-slate-400 uppercase block">Crediários Abertos</span>
+                            <p className="font-black text-indigo-600 text-xs">
+                              {projNovosCreds} aberturas
+                            </p>
+                            <div className="text-[7.5px] font-extrabold text-emerald-700 mt-0.5">
+                              💳 Bônus: {formatCurrency(projCrediarioBonus)}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   <div className="pt-4 border-t border-slate-100 flex gap-2 justify-end">
                     <button
@@ -1412,35 +1752,69 @@ export default function SellersList({
                 </p>
 
                 {/* Seller Inputs List */}
-                <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
+                <div className="space-y-3 max-h-[360px] overflow-y-auto pr-1">
                   {vendedores.map((v) => {
                     const currentVal = batchSalesMap[v.id] || '';
+                    const currentClientes = batchClientesMap[v.id] || '';
+                    const currentCrediarios = batchCrediariosMap[v.id] || '';
+
                     return (
-                      <div key={v.id} className="bg-slate-50/80 hover:bg-white p-3 rounded-2xl border border-slate-200/60 flex items-center justify-between gap-3 shadow-2xs transition-all">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div 
-                            className="w-8 h-8 rounded-xl text-white font-black text-xs flex items-center justify-center shrink-0 shadow-2xs"
-                            style={{ backgroundColor: v.cor || '#6366f1' }}
-                          >
-                            {v.nome.substring(0, 2).toUpperCase()}
+                      <div key={v.id} className="bg-slate-50/80 hover:bg-white p-3 rounded-2xl border border-slate-200/60 space-y-2 shadow-2xs transition-all">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div 
+                              className="w-8 h-8 rounded-xl text-white font-black text-xs flex items-center justify-center shrink-0 shadow-2xs"
+                              style={{ backgroundColor: v.cor || '#6366f1' }}
+                            >
+                              {v.nome.substring(0, 2).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <span className="text-xs font-extrabold text-slate-800 block truncate">{v.nome}</span>
+                              <span className="text-[10px] text-slate-400 font-semibold block">{v.canal || 'Físico'}</span>
+                            </div>
                           </div>
-                          <div className="min-w-0">
-                            <span className="text-xs font-extrabold text-slate-800 block truncate">{v.nome}</span>
-                            <span className="text-[10px] text-slate-400 font-semibold block">{v.canal || 'Físico'}</span>
+
+                          <div className="relative shrink-0 w-32 sm:w-36">
+                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">R$</span>
+                            <input
+                              type="text"
+                              value={currentVal}
+                              onChange={(e) => setBatchSalesMap(prev => ({ ...prev, [v.id]: e.target.value }))}
+                              placeholder="Ex: 1.476,39"
+                              className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-1.5 text-xs font-black text-slate-800 text-right focus:outline-hidden focus:ring-2 focus:ring-amber-500 transition-all shadow-3xs"
+                            />
                           </div>
                         </div>
 
-                        <div className="relative shrink-0 w-36">
-                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">R$</span>
-                          <input
-                            type="number"
-                            min="0"
-                            step="50"
-                            value={currentVal}
-                            onChange={(e) => setBatchSalesMap(prev => ({ ...prev, [v.id]: e.target.value }))}
-                            placeholder="0,00"
-                            className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs font-black text-slate-800 text-right focus:outline-hidden focus:ring-2 focus:ring-amber-500 transition-all shadow-3xs"
-                          />
+                        {/* Sub-row for Clientes Atendidos & Novos Crediários */}
+                        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200/40 text-[10px]">
+                          <div>
+                            <label className="block font-extrabold text-slate-400 mb-0.5">
+                              Clientes Atendidos (mês)
+                            </label>
+                            <input
+                              type="number"
+                              min="0"
+                              value={currentClientes}
+                              onChange={(e) => setBatchClientesMap(prev => ({ ...prev, [v.id]: e.target.value }))}
+                              placeholder="Ex: 25"
+                              className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-amber-500 shadow-3xs"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block font-extrabold text-slate-400 mb-0.5">
+                              Novos Crediários (mês)
+                            </label>
+                            <input
+                              type="number"
+                              min="0"
+                              value={currentCrediarios}
+                              onChange={(e) => setBatchCrediariosMap(prev => ({ ...prev, [v.id]: e.target.value }))}
+                              placeholder="Ex: 5"
+                              className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-amber-500 shadow-3xs"
+                            />
+                          </div>
                         </div>
                       </div>
                     );

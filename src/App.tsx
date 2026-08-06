@@ -325,7 +325,17 @@ export default function App() {
   };
 
   // Goals & Realized Progress (Metas)
-  const handleSetMeta = async (vendedorId: string, mes: string, valorMeta: number, valorRealizado: number, valorAVista: number, valorCrediario: number) => {
+  const handleSetMeta = async (
+    vendedorId: string, 
+    mes: string, 
+    valorMeta: number, 
+    valorRealizado: number, 
+    valorAVista: number, 
+    valorCrediario: number,
+    clientesAtendidos?: number,
+    metaTicketMedio?: number,
+    novosCrediarios?: number
+  ) => {
     const existing = metas.find(m => m.vendedorId === vendedorId && m.mes === mes);
     const metaId = existing ? existing.id : `meta_${Date.now()}`;
     const newMeta: Meta = {
@@ -335,7 +345,10 @@ export default function App() {
       valorMeta,
       valorRealizado,
       valorAVista,
-      valorCrediario
+      valorCrediario,
+      clientesAtendidos: clientesAtendidos !== undefined ? clientesAtendidos : existing?.clientesAtendidos,
+      metaTicketMedio: metaTicketMedio !== undefined ? metaTicketMedio : (existing?.metaTicketMedio || 150),
+      novosCrediarios: novosCrediarios !== undefined ? novosCrediarios : existing?.novosCrediarios
     };
     try {
       await setDoc(doc(db, 'metas', metaId), cleanData(newMeta));

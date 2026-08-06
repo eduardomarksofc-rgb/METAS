@@ -134,4 +134,32 @@ export function parseBrazilianCurrency(val: string): number {
   return parseFloat(clean) || 0;
 }
 
+export function calculateTicketMedioBonus(
+  realizadoTotal: number, 
+  clientesAtendidos: number = 0, 
+  metaTicketMedio: number = 150
+) {
+  if (!clientesAtendidos || clientesAtendidos <= 0 || !metaTicketMedio || metaTicketMedio <= 0) {
+    return { ticketMedio: 0, percentAbove: 0, bonus: 0 };
+  }
+  const ticketMedio = realizadoTotal / clientesAtendidos;
+  const percentAbove = ((ticketMedio - metaTicketMedio) / metaTicketMedio) * 100;
+  let bonus = 0;
+  if (percentAbove >= 30) {
+    bonus = 150;
+  } else if (percentAbove >= 20) {
+    bonus = 100;
+  } else if (percentAbove >= 10) {
+    bonus = 50;
+  }
+  return { ticketMedio, percentAbove, bonus };
+}
+
+export function calculateCrediarioBonus(aberturas: number = 0): number {
+  if (!aberturas || aberturas <= 5) return 0;
+  if (aberturas >= 20) return 100;
+  // 6 to 19 aberturas: R$ 5,00 por abertura contando desde a primeira (6 = 30, 7 = 35, ..., 19 = 95)
+  return aberturas * 5;
+}
+
 

@@ -1,7 +1,14 @@
 import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Vendedor, Meta, Recebimento } from '../types';
-import { formatCurrency, formatMonthFull, getWorkingDaysRemaining, getDefaultWorkingDays } from '../utils';
+import { 
+  formatCurrency, 
+  formatMonthFull, 
+  getWorkingDaysRemaining, 
+  getDefaultWorkingDays,
+  calculateTicketMedioBonus,
+  calculateCrediarioBonus
+} from '../utils';
 import { 
   Trophy, 
   Crown, 
@@ -23,7 +30,10 @@ import {
   Check,
   FileText,
   Send,
-  X
+  X,
+  UserCheck,
+  CreditCard,
+  Gift
 } from 'lucide-react';
 
 export interface SellerRankingItem {
@@ -38,6 +48,9 @@ export interface SellerRankingItem {
   percentMeta: number;
   canals: string[];
   recordDay?: { data: string; formattedDate: string; valor: number } | null;
+  clientesAtendidos: number;
+  metaTicketMedio: number;
+  novosCrediarios: number;
 }
 
 interface SellerRankingProps {
@@ -101,6 +114,9 @@ export default function SellerRanking({
       aVistaVal: number;
       crediarioVal: number;
       canals: string[];
+      clientesAtendidos: number;
+      metaTicketMedio: number;
+      novosCrediarios: number;
     }>();
 
     vendedores.forEach(v => {
@@ -110,6 +126,9 @@ export default function SellerRanking({
       const vMeta = vMetaObj ? vMetaObj.valorMeta : 0;
       const vAVista = vMetaObj ? (vMetaObj.valorAVista || 0) : 0;
       const vCrediario = vMetaObj ? (vMetaObj.valorCrediario || 0) : 0;
+      const vClientes = vMetaObj ? (vMetaObj.clientesAtendidos || 0) : 0;
+      const vMetaTM = vMetaObj ? (vMetaObj.metaTicketMedio || 150) : 150;
+      const vNovosCreds = vMetaObj ? (vMetaObj.novosCrediarios || 0) : 0;
       
       const vRecebimentos = recebimentos
         .filter(r => r.vendedorId === v.id && r.data.startsWith(mesSelecionado))
@@ -123,7 +142,10 @@ export default function SellerRanking({
           metaVal: vMeta,
           aVistaVal: vAVista,
           crediarioVal: vCrediario,
-          canals: [v.canal || 'Físico']
+          canals: [v.canal || 'Físico'],
+          clientesAtendidos: vClientes,
+          metaTicketMedio: vMetaTM,
+          novosCrediarios: vNovosCreds
         });
       } else {
         const existing = map.get(key)!;
@@ -132,6 +154,9 @@ export default function SellerRanking({
         existing.metaVal += vMeta;
         existing.aVistaVal += vAVista;
         existing.crediarioVal += vCrediario;
+        existing.clientesAtendidos += vClientes;
+        existing.novosCrediarios += vNovosCreds;
+        if (vMetaTM > 0) existing.metaTicketMedio = vMetaTM;
         if (!existing.canals.includes(v.canal || 'Físico')) {
           existing.canals.push(v.canal || 'Físico');
         }
@@ -166,7 +191,10 @@ export default function SellerRanking({
         pctCrediario,
         percentMeta,
         canals: item.canals,
-        recordDay
+        recordDay,
+        clientesAtendidos: item.clientesAtendidos,
+        metaTicketMedio: item.metaTicketMedio,
+        novosCrediarios: item.novosCrediarios
       };
     });
 
@@ -313,6 +341,24 @@ export default function SellerRanking({
       msg += `\n💳 *Mix de Vendas:*\n`;
       msg += `• À Vista: ${formatCurrency(item.aVistaVal)} (${item.pctAVista.toFixed(0)}%)\n`;
       msg += `• Crediário: ${formatCurrency(item.crediarioVal)} (${item.pctCrediario.toFixed(0)}%)\n`;
+    }
+
+    // Ticket Médio & Crediário Bonuses
+    const tmInfo = calculateTicketMedioBonus(item.vendasVal, item.clientesAtendidos, item.metaTicketMedio);
+    const crediarioBonus = calculateCrediarioBonus(item.novosCrediarios);
+    const totalExtraBonus = tmInfo.bonus + crediarioBonus;
+
+    if (item.clientesAtendidos > 0 || item.novosCrediarios > 0 || totalExtraBonus > 0) {
+      msg += `\n🏅 *Métricas & Premiações Extra:*\n`;
+      if (item.clientesAtendidos > 0) {
+        msg += `• Ticket Médio: ${formatCurrency(tmInfo.ticketMedio)} (${item.clientesAtendidos} atendimentos)\n`;
+      }
+      if (item.novosCrediarios > 0) {
+        msg += `• Novos Crediários: ${item.novosCrediarios} aberturas\n`;
+      }
+      if (totalExtraBonus > 0) {
+        msg += `🎁 *Bônus Extra Conquistado:* ${formatCurrency(totalExtraBonus)}\n`;
+      }
     }
 
     const finalNote = noteStr !== undefined ? noteStr : customSellerNote;
@@ -597,6 +643,35 @@ export default function SellerRanking({
                         <span className="font-black text-indigo-700 font-mono text-[10px] sm:text-xs truncate block">{formatCurrency(item.crediarioVal)}</span>
                       </div>
                     </div>
+
+                    {/* Extra Bonuses Pill */}
+                    {(() => {
+                      const tmInfo = calculateTicketMedioBonus(item.vendasVal, item.clientesAtendidos, item.metaTicketMedio);
+                      const credBonus = calculateCrediarioBonus(item.novosCrediarios);
+                      const totalExtra = tmInfo.bonus + credBonus;
+
+                      return (
+                        <div className="mt-2 bg-amber-50/80 border border-amber-200/80 p-2 rounded-xl text-[9px] flex items-center justify-between">
+                          <div className="min-w-0">
+                            <span className="font-extrabold text-amber-900 block truncate">
+                              Ticket Médio: {formatCurrency(tmInfo.ticketMedio)}
+                            </span>
+                            <span className="font-semibold text-slate-500 block truncate">
+                              Novos Crediários: {item.novosCrediarios}
+                            </span>
+                          </div>
+                          {totalExtra > 0 ? (
+                            <span className="bg-emerald-600 text-white font-black text-[9px] px-2 py-1 rounded-lg shrink-0 shadow-3xs">
+                              +{formatCurrency(totalExtra)}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 font-bold text-[8.5px] shrink-0">
+                              Sem bônus
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     {/* 1-Click WhatsApp Button */}
                     <a
