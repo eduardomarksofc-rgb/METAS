@@ -62,7 +62,16 @@ interface SellersListProps {
     metaTicketMedio?: number,
     novosCrediarios?: number
   ) => void;
-  onSaveBatchDailySales?: (dataStr: string, salesMap: Record<string, number>) => Promise<void>;
+  onSaveBatchDailySales?: (
+    dataStr: string, 
+    salesMap: Record<string, number | { 
+      valorTotal: number; 
+      valorAVista: number; 
+      valorCrediario: number; 
+      clientesAtendidos?: number; 
+      novosCrediarios?: number; 
+    }>
+  ) => Promise<void>;
   onAddRecebimento?: (recebimento: Omit<Recebimento, 'id'>) => void;
   mesSelecionado: string;
   isMonthClosed?: boolean;
@@ -191,10 +200,15 @@ export default function SellersList({
       vendedores.forEach(v => {
         const rec = recebimentos.find(r => r.vendedorId === v.id && r.data === batchDailyDate);
         if (rec) {
+          const recAV = rec.valorAVista !== undefined ? rec.valorAVista : rec.valor;
+          const recCr = rec.valorCrediario !== undefined ? rec.valorCrediario : 0;
+
           if (v.canal === 'Online') {
-            onlineAVistaMap[v.id] = rec.valor > 0 ? rec.valor.toString() : '';
+            onlineAVistaMap[v.id] = recAV > 0 ? recAV.toString() : '';
+            onlineCrediarioMap[v.id] = recCr > 0 ? recCr.toString() : '';
           } else {
-            aVistaMap[v.id] = rec.valor > 0 ? rec.valor.toString() : '';
+            aVistaMap[v.id] = recAV > 0 ? recAV.toString() : '';
+            crediarioMap[v.id] = recCr > 0 ? recCr.toString() : '';
           }
         }
 
@@ -224,7 +238,13 @@ export default function SellersList({
     if (!onSaveBatchDailySales) return;
     setIsSavingBatch(true);
     try {
-      const parsedMap: Record<string, number> = {};
+      const salesMap: Record<string, { 
+        valorTotal: number; 
+        valorAVista: number; 
+        valorCrediario: number; 
+        clientesAtendidos?: number; 
+        novosCrediarios?: number; 
+      }> = {};
 
       vendedores.forEach(v => {
         const avF = parseBrazilianCurrency(batchAVistaMap[v.id] || '0');
@@ -245,87 +265,49 @@ export default function SellersList({
         if (onlineProfile && v.canal === 'Físico') {
           // Physical profile
           const fisTotal = avF + crF;
-          if (fisTotal > 0) {
-            parsedMap[v.id] = (parsedMap[v.id] || 0) + fisTotal;
-            const currentMeta = metas.find(m => m.vendedorId === v.id && m.mes === mesSelecionado);
-            if (currentMeta) {
-              onSetMeta(
-                v.id,
-                mesSelecionado,
-                currentMeta.valorMeta,
-                currentMeta.valorRealizado + fisTotal,
-                (currentMeta.valorAVista || 0) + avF,
-                (currentMeta.valorCrediario || 0) + crF,
-                clientsVal > 0 ? clientsVal : currentMeta.clientesAtendidos,
-                currentMeta.metaTicketMedio || 150,
-                credsVal > 0 ? credsVal : currentMeta.novosCrediarios
-              );
-            }
-          }
+          salesMap[v.id] = {
+            valorTotal: fisTotal,
+            valorAVista: avF,
+            valorCrediario: crF,
+            clientesAtendidos: clientsVal > 0 ? clientsVal : undefined,
+            novosCrediarios: credsVal > 0 ? credsVal : undefined
+          };
 
           // Online profile
           const onlTotal = avO + crO;
-          if (onlTotal > 0) {
-            parsedMap[onlineProfile.id] = (parsedMap[onlineProfile.id] || 0) + onlTotal;
-            const onlineMeta = metas.find(m => m.vendedorId === onlineProfile.id && m.mes === mesSelecionado);
-            if (onlineMeta) {
-              onSetMeta(
-                onlineProfile.id,
-                mesSelecionado,
-                onlineMeta.valorMeta,
-                onlineMeta.valorRealizado + onlTotal,
-                (onlineMeta.valorAVista || 0) + avO,
-                (onlineMeta.valorCrediario || 0) + crO,
-                onlineMeta.clientesAtendidos,
-                onlineMeta.metaTicketMedio || 150,
-                onlineMeta.novosCrediarios
-              );
-            }
-          }
+          salesMap[onlineProfile.id] = {
+            valorTotal: onlTotal,
+            valorAVista: avO,
+            valorCrediario: crO
+          };
         } else if (!onlineProfile) {
           // Single profile handles both Físico and Online
-          const sellerTotal = avF + crF + avO + crO;
-          if (sellerTotal > 0 || clientsVal > 0 || credsVal > 0) {
-            parsedMap[v.id] = (parsedMap[v.id] || 0) + sellerTotal;
-            const currentMeta = metas.find(m => m.vendedorId === v.id && m.mes === mesSelecionado);
-            if (currentMeta) {
-              onSetMeta(
-                v.id,
-                mesSelecionado,
-                currentMeta.valorMeta,
-                currentMeta.valorRealizado + sellerTotal,
-                (currentMeta.valorAVista || 0) + (avF + avO),
-                (currentMeta.valorCrediario || 0) + (crF + crO),
-                clientsVal > 0 ? clientsVal : currentMeta.clientesAtendidos,
-                currentMeta.metaTicketMedio || 150,
-                credsVal > 0 ? credsVal : currentMeta.novosCrediarios
-              );
-            }
-          }
-        } else if (v.canal === 'Online') {
-          // Online profile iterated directly
-          const onlTotal = avO + crO + avF + crF;
-          if (onlTotal > 0 || clientsVal > 0 || credsVal > 0) {
-            parsedMap[v.id] = (parsedMap[v.id] || 0) + onlTotal;
-            const onlineMeta = metas.find(m => m.vendedorId === v.id && m.mes === mesSelecionado);
-            if (onlineMeta) {
-              onSetMeta(
-                v.id,
-                mesSelecionado,
-                onlineMeta.valorMeta,
-                onlineMeta.valorRealizado + onlTotal,
-                (onlineMeta.valorAVista || 0) + (avO + avF),
-                (onlineMeta.valorCrediario || 0) + (crO + crF),
-                clientsVal > 0 ? clientsVal : onlineMeta.clientesAtendidos,
-                onlineMeta.metaTicketMedio || 150,
-                credsVal > 0 ? credsVal : onlineMeta.novosCrediarios
-              );
-            }
-          }
+          const totAV = avF + avO;
+          const totCr = crF + crO;
+          const sellerTotal = totAV + totCr;
+          salesMap[v.id] = {
+            valorTotal: sellerTotal,
+            valorAVista: totAV,
+            valorCrediario: totCr,
+            clientesAtendidos: clientsVal > 0 ? clientsVal : undefined,
+            novosCrediarios: credsVal > 0 ? credsVal : undefined
+          };
+        } else if (v.canal === 'Online' && !salesMap[v.id]) {
+          // Online profile iterated directly if not handled above
+          const totAV = avO + avF;
+          const totCr = crO + crF;
+          const onlTotal = totAV + totCr;
+          salesMap[v.id] = {
+            valorTotal: onlTotal,
+            valorAVista: totAV,
+            valorCrediario: totCr,
+            clientesAtendidos: clientsVal > 0 ? clientsVal : undefined,
+            novosCrediarios: credsVal > 0 ? credsVal : undefined
+          };
         }
       });
 
-      await onSaveBatchDailySales(batchDailyDate, parsedMap);
+      await onSaveBatchDailySales(batchDailyDate, salesMap);
       setShowBatchSuccess(true);
       setTimeout(() => {
         setShowBatchSuccess(false);
@@ -559,31 +541,50 @@ export default function SellersList({
       const newClientesTotal = currentClientes + addClientes;
       const newNovosCredsTotal = currentNovosCreds + addNovosCreds;
 
-      // 1. Update monthly meta
-      onSetMeta(
-        targetId,
-        mesSelecionado,
-        valorMetaVal,
-        novoRealizado,
-        novoAVista,
-        novoCrediario,
-        newClientesTotal,
-        targetMetaTM,
-        newNovosCredsTotal
-      );
-
-      // 2. Also register daily sale for the specified date
-      if (totalAdd > 0 && (onAddRecebimento || onSaveBatchDailySales)) {
+      // Save daily sale & update monthly meta atomically
+      if (onSaveBatchDailySales) {
         const existingRec = recebimentos.find(r => r.vendedorId === targetId && r.data === dataLancamento);
-        const newDailyVal = (existingRec ? existingRec.valor : 0) + totalAdd;
-        
-        if (onSaveBatchDailySales) {
-          await onSaveBatchDailySales(dataLancamento, { [targetId]: newDailyVal });
-        } else if (onAddRecebimento) {
+        const currentDailyAV = existingRec?.valorAVista !== undefined 
+          ? existingRec.valorAVista 
+          : (existingRec ? existingRec.valor : 0);
+        const currentDailyCr = existingRec?.valorCrediario !== undefined 
+          ? existingRec.valorCrediario 
+          : 0;
+
+        const newDailyAV = currentDailyAV + addAV;
+        const newDailyCr = currentDailyCr + addCr;
+        const newDailyTotal = newDailyAV + newDailyCr;
+
+        await onSaveBatchDailySales(dataLancamento, {
+          [targetId]: {
+            valorTotal: newDailyTotal,
+            valorAVista: newDailyAV,
+            valorCrediario: newDailyCr,
+            clientesAtendidos: newClientesTotal > 0 ? newClientesTotal : undefined,
+            novosCrediarios: newNovosCredsTotal > 0 ? newNovosCredsTotal : undefined
+          }
+        });
+      } else {
+        // Fallback if batch daily sales save is not provided
+        onSetMeta(
+          targetId,
+          mesSelecionado,
+          valorMetaVal,
+          novoRealizado,
+          novoAVista,
+          novoCrediario,
+          newClientesTotal,
+          targetMetaTM,
+          newNovosCredsTotal
+        );
+
+        if (totalAdd > 0 && onAddRecebimento) {
           onAddRecebimento({
             vendedorId: targetId,
             data: dataLancamento,
             valor: totalAdd,
+            valorAVista: addAV,
+            valorCrediario: addCr,
             descricao: `Venda Diária (${dataLancamento.split('-').reverse().join('/')})`,
             formaPagamento: 'Outro'
           });

@@ -25,6 +25,8 @@ export interface Recebimento {
   vendedorId: string;
   data: string; // YYYY-MM-DD
   valor: number;
+  valorAVista?: number;
+  valorCrediario?: number;
   descricao: string;
   formaPagamento: 'Pix' | 'Boleto' | 'Cartão' | 'Dinheiro' | 'Outro';
 }

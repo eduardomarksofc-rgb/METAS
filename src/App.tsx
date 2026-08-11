@@ -400,45 +400,85 @@ export default function App() {
   };
 
   // Batch Save Daily Sales per Date (Fechamento do Dia)
-  const handleSaveBatchDailySales = async (dataStr: string, salesMap: Record<string, number>) => {
+  const handleSaveBatchDailySales = async (
+    dataStr: string, 
+    salesMap: Record<string, number | { 
+      valorTotal: number; 
+      valorAVista: number; 
+      valorCrediario: number; 
+      clientesAtendidos?: number; 
+      novosCrediarios?: number; 
+    }>
+  ) => {
     const mesStr = dataStr.substring(0, 7);
     try {
       const batch = writeBatch(db);
 
-      for (const [vendedorId, valor] of Object.entries(salesMap)) {
+      for (const [vendedorId, entryVal] of Object.entries(salesMap)) {
+        const valorTotal = typeof entryVal === 'number' ? entryVal : entryVal.valorTotal;
+        const valorAVista = typeof entryVal === 'number' ? entryVal : entryVal.valorAVista;
+        const valorCrediario = typeof entryVal === 'number' ? 0 : entryVal.valorCrediario;
+        const clientesAtendidos = typeof entryVal === 'number' ? undefined : entryVal.clientesAtendidos;
+        const novosCrediarios = typeof entryVal === 'number' ? undefined : entryVal.novosCrediarios;
+
         // Find existing receipt for this seller and exact date
         const existing = recebimentos.find(r => r.vendedorId === vendedorId && r.data === dataStr);
-        if (existing) {
-          batch.set(doc(db, 'recebimentos', existing.id), cleanData({
-            ...existing,
-            valor,
-            descricao: `Venda Diária (${dataStr.split('-').reverse().join('/')})`
-          }));
-        } else {
-          const newId = `rec_${vendedorId}_${dataStr.replace(/-/g, '')}_${Date.now()}`;
-          const newRec: Recebimento = {
-            id: newId,
-            vendedorId,
-            data: dataStr,
-            valor,
-            descricao: `Venda Diária (${dataStr.split('-').reverse().join('/')})`,
-            formaPagamento: 'Pix'
-          };
-          batch.set(doc(db, 'recebimentos', newId), cleanData(newRec));
+        
+        const oldAVista = existing?.valorAVista !== undefined 
+          ? existing.valorAVista 
+          : (existing ? existing.valor : 0);
+        const oldCrediario = existing?.valorCrediario !== undefined 
+          ? existing.valorCrediario 
+          : 0;
+        const oldTotal = existing ? existing.valor : 0;
+
+        const diffAVista = valorAVista - oldAVista;
+        const diffCrediario = valorCrediario - oldCrediario;
+        const diffTotal = valorTotal - oldTotal;
+
+        // 1. Update or delete receipt for this date
+        if (valorTotal > 0) {
+          if (existing) {
+            batch.set(doc(db, 'recebimentos', existing.id), cleanData({
+              ...existing,
+              valor: valorTotal,
+              valorAVista,
+              valorCrediario,
+              descricao: `Venda Diária (${dataStr.split('-').reverse().join('/')})`
+            }));
+          } else {
+            const newId = `rec_${vendedorId}_${dataStr.replace(/-/g, '')}_${Date.now()}`;
+            const newRec: Recebimento = {
+              id: newId,
+              vendedorId,
+              data: dataStr,
+              valor: valorTotal,
+              valorAVista,
+              valorCrediario,
+              descricao: `Venda Diária (${dataStr.split('-').reverse().join('/')})`,
+              formaPagamento: 'Pix'
+            };
+            batch.set(doc(db, 'recebimentos', newId), cleanData(newRec));
+          }
+        } else if (existing) {
+          batch.delete(doc(db, 'recebimentos', existing.id));
         }
 
-        // Auto calculate and update month total in metas
-        const otherDaysSum = recebimentos
-          .filter(r => r.vendedorId === vendedorId && r.data.startsWith(mesStr) && r.data !== dataStr)
-          .reduce((sum, r) => sum + r.valor, 0);
-
-        const newMonthTotal = otherDaysSum + valor;
+        // 2. Update monthly totals in metas using DIFFERENTIAL math (preserves all previous days)
         const metaObj = metas.find(m => m.vendedorId === vendedorId && m.mes === mesStr);
 
         if (metaObj) {
+          const newAV = Math.max(0, (metaObj.valorAVista || 0) + diffAVista);
+          const newCr = Math.max(0, (metaObj.valorCrediario || 0) + diffCrediario);
+          const newRealized = Math.max(0, (metaObj.valorRealizado || 0) + diffTotal);
+
           batch.set(doc(db, 'metas', metaObj.id), cleanData({
             ...metaObj,
-            valorRealizado: newMonthTotal
+            valorAVista: newAV,
+            valorCrediario: newCr,
+            valorRealizado: newRealized,
+            clientesAtendidos: clientesAtendidos !== undefined ? clientesAtendidos : metaObj.clientesAtendidos,
+            novosCrediarios: novosCrediarios !== undefined ? novosCrediarios : metaObj.novosCrediarios
           }));
         } else {
           const metaId = `meta_${vendedorId}_${mesStr.replace('-', '')}`;
@@ -447,9 +487,11 @@ export default function App() {
             vendedorId,
             mes: mesStr,
             valorMeta: 20000,
-            valorRealizado: newMonthTotal,
-            valorAVista: Math.round(newMonthTotal * 0.6),
-            valorCrediario: Math.round(newMonthTotal * 0.4)
+            valorRealizado: valorTotal,
+            valorAVista,
+            valorCrediario,
+            clientesAtendidos,
+            novosCrediarios
           }));
         }
       }
