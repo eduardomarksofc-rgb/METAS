@@ -296,21 +296,17 @@ export default function GerenteMais({
       .filter(m => m.mes === mesSelecionado && activeSellerIds.has(m.vendedorId))
       .reduce((sum, m) => sum + m.valorCrediario, 0);
 
-    // 3. Recebimentos: sum of salespeople receipts + Caixa and Cartão manager inputs
-    const baseRecebidos = recebimentos
-      .filter(r => r.data.startsWith(mesSelecionado) && activeSellerIds.has(r.vendedorId))
-      .reduce((sum, r) => sum + r.valor, 0);
-
+    // 3. Recebimentos: Entradas no Caixa + Recebimentos de Cartão (entradas diretas do caixa/cartão)
     const entradasCaixa = currentMetaGeral.entradasCaixaRealizado || 0;
     const recebimentosCartao = currentMetaGeral.recebimentosCartaoRealizado || 0;
-    const totalRecebidos = baseRecebidos + entradasCaixa + recebimentosCartao;
+    const totalRecebidos = entradasCaixa + recebimentosCartao;
 
     return {
       vendas: totalVendas,
       duplicatas: totalDuplicatas,
       recebimentos: totalRecebidos
     };
-  }, [metas, recebimentos, mesSelecionado, vendedores, currentMetaGeral]);
+  }, [metas, mesSelecionado, vendedores, currentMetaGeral]);
 
   // Final values after applying overrides if they exist
   const finalValues = useMemo(() => {

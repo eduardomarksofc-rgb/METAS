@@ -107,10 +107,10 @@ export default function DashboardOverview({
       const totalMeta = filteredMetas.reduce((sum, m) => sum + m.valorMeta, 0);
       const storeGoal = metaGeralObj?.vendasMeta || totalMeta || 0;
 
-      const baseRecebido = filteredRecebimentos.reduce((sum, r) => sum + r.valor, 0);
+      // Recebimentos: Entradas no Caixa + Recebimentos de Cartão (ou override)
       const entradasCaixa = metaGeralObj?.entradasCaixaRealizado || 0;
       const recebimentosCartao = metaGeralObj?.recebimentosCartaoRealizado || 0;
-      const totalRecebidoCalculado = baseRecebido + entradasCaixa + recebimentosCartao;
+      const totalRecebidoCalculado = entradasCaixa + recebimentosCartao;
 
       const totalRecebido = (metaGeralObj?.recebimentosRealizadoOverride !== undefined && metaGeralObj?.recebimentosRealizadoOverride !== null)
         ? metaGeralObj.recebimentosRealizadoOverride
@@ -184,11 +184,10 @@ export default function DashboardOverview({
       ? metaGeralObj.vendasRealizadoOverride
       : baseVendas;
 
-    // 2. Recebidos: salespeople individual received receipts + Caixa and Cartão manager inputs
-    const baseRecebido = filteredRecebimentos.reduce((sum, r) => sum + r.valor, 0);
+    // 2. Recebidos: Entradas no Caixa + Recebimentos de Cartão (ou override)
     const entradasCaixa = metaGeralObj?.entradasCaixaRealizado || 0;
     const recebimentosCartao = metaGeralObj?.recebimentosCartaoRealizado || 0;
-    const totalRecebidoCalculado = baseRecebido + entradasCaixa + recebimentosCartao;
+    const totalRecebidoCalculado = entradasCaixa + recebimentosCartao;
 
     const totalRecebido = (metaGeralObj?.recebimentosRealizadoOverride !== undefined && metaGeralObj?.recebimentosRealizadoOverride !== null)
       ? metaGeralObj.recebimentosRealizadoOverride
